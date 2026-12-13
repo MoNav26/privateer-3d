@@ -4,7 +4,21 @@ A single-file 3D arcade naval combat game built with embedded Three.js r160 (wit
 
 **▶ Play in your browser:** https://monav26.github.io/privateer-3d/
 
-![The Privateer 3D Gameplay](screenshots/gameplay.png)
+![The Privateer 3D Title Showcase](screenshots/splash.png)
+
+## Screenshots
+
+| Fort Siege & Broadsides | Lagoon Atoll & Squadron |
+|---|---|
+| ![Fort Siege & Broadsides](screenshots/combat.png) | ![Lagoon Atoll & Squadron](screenshots/gameplay.png) |
+
+| Anchorage, Jetty & Fleet | 10 Seas · 500 Voyages Campaign |
+|---|---|
+| ![Anchorage, Jetty & Fleet](screenshots/fort-and-fleet.png) | ![10 Seas · 500 Voyages Campaign](screenshots/campaign.png) |
+
+| Port Hub (Modes, Dockyard & Sailmaker) | |
+|---|---|
+| ![Port Hub](screenshots/hub.png) | |
 
 ## Highlights
 - **3D Naval Combat with Automatic 2D Fallback:** Tilted horizon-view ocean with procedural swells, sun glint, shallow-water caustics, shoreline surf, and textured ships with planked oak hulls, copper sheathing, woven sails, deck furniture, and sculpted figureheads.
