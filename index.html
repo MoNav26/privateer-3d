@@ -1613,6 +1613,21 @@ grapeCone:0.42,      // radians off the bow before it will loose
    be hurt by and still answer. */
 grapeScale:0.30
 };
+/* --- AI TACTICS ---------------------------------------------------------
+   Shared movement and gunnery ranges for every non-player captain. Ships close
+   on a chosen foe, then take station off her beam at broadside range instead
+   of steering bow-first into her; they only loose when the target is actually
+   inside the broadside arc. Low hull sends them to the nearest friendly shore
+   to repair, using the same docking water the player can use. */
+const AI_TACTICS={
+engage:700,          // acquire and close on a target inside this radius
+broadsideTurn:440,   // start steering for a firing position inside this range
+fireReach:430,       // may open fire on the selected target inside this range
+broadsideRange:190,  // preferred distance off the target's beam
+repairBelow:0.30,    // fall back to the home anchorage below this hull share
+repairRecover:0.62,  // return to the fight once repaired above this share
+protectRange:520     // radius around an asset that counts as threatened
+};
 const AMMO=[
 {nm:'ROUND',base:24,perLv:3.5,reload:1.35},
 {nm:'CHAIN',base:13,perLv:2.2,reload:0.92,
@@ -3050,6 +3065,7 @@ tempEscort.visScale=sc.scale||1;tempEscort.masts=sc.masts||2;tempEscort.radius=3
 tempEscort.maxHealth=Math.max(250,Math.round(sc.hp*1.1));tempEscort.health=tempEscort.maxHealth;
 tempEscort.damage=Math.max(25,sc.dmg);tempEscort.maxSpeed=5.2;
 tempEscort.isTemp=true;tempEscort.slot=0;tempEscortTimer=2700;
+tempEscort.canSpecial=true;tempEscort.braceLeft=AI_ABIL.uses;tempEscort.grapeLeft=Math.max(1,AI_ABIL.uses-1);tempEscort.accuracy=0.86;
 allies.push(tempEscort);
 }
 /* Camera follows the target ship (always the player); shakeMag decays
@@ -3162,9 +3178,69 @@ pr.src=(ship.team===0?'ally':'enemy');
 projectiles.push(pr);}
 ship.cooldown=90;Snd.cannon(0.85);}}}
 function nearestFoe(ship){let best=null,bd=Infinity;for(const f of foesOf(ship.team)){if(!f||f.health<=0||(f.sinking&&f.sinking>0))continue;const d=f.pos.sub(ship.pos).magSq();if(d<bd){bd=d;best=f}}return best;}
+/* Tactical target picker. Distance still matters, but a captain also values a
+   wounded target it can finish, a hostile threatening the ship or merchant it
+   is protecting, the convoy a hunter was sent for, and the target it already
+   committed to. Kept allocation-free because this runs for every AI ship on
+   every frame. */
+function pickFoe(ship,protect,protectRange){
+const foes=foesOf(ship.team);
+const convoy=(obj&&obj.convoy&&obj.convoy.health>0)?obj.convoy:null;
+if(protect===undefined)protect=ship.team===0?(convoy||player):null;
+const pr=protectRange||AI_TACTICS.protectRange;
+const pp=(protect&&protect.pos)?protect.pos:protect;
+let best=null,bs=-1e9;
+for(const f of foes){
+if(!f||f.health<=0||(f.sinking&&f.sinking>0))continue;
+const dx=f.pos.x-ship.pos.x,dy=f.pos.y-ship.pos.y;
+const d=Math.sqrt(dx*dx+dy*dy)||1;
+let s=1000/(d+120);
+s+=(1-clamp(f.health/Math.max(1,f.maxHealth),0,1))*0.75;
+if(pp&&f!==protect){
+const pdx=f.pos.x-pp.x,pdy=f.pos.y-pp.y;
+const pd=Math.sqrt(pdx*pdx+pdy*pdy);
+if(pd<pr)s+=(1-pd/pr)*1.4;}
+if(convoy&&ship.huntConvoy&&f===convoy)s+=1.8;
+if(f===ship.aiFoe)s+=0.35;
+if(s>bs){bs=s;best=f;}}
+ship.aiFoe=best;return best;}
+/* Which side of the target are we already on? Prefer that beam unless we are
+   nearly dead ahead/astern, then use the captain's habitual side. */
+function broadsideSide(ship,foe,preferred){
+const rx=-Math.sin(foe.angle),ry=Math.cos(foe.angle);
+const dx=ship.pos.x-foe.pos.x,dy=ship.pos.y-foe.pos.y;
+const d=Math.sqrt(dx*dx+dy*dy)||1;
+const lat=dx*rx+dy*ry;
+if(Math.abs(lat)>d*0.25)return lat>=0?1:-1;
+return preferred||ship.aiSide||1;}
+/* A firing position off the target's beam, led by her course, with a little
+   astern offset so the attacker arrives alongside rather than across the bow. */
+function broadsideStation(ship,foe,side,range,out){
+const dx=foe.pos.x-ship.pos.x,dy=foe.pos.y-ship.pos.y;
+const d=Math.sqrt(dx*dx+dy*dy);
+const lead=Math.min(55,d*0.11);
+const h=foe.angle+(foe.angVel||0)*lead*0.4;
+const tx=foe.pos.x+foe.vel.x*lead,ty=foe.pos.y+foe.vel.y*lead;
+const rx=-Math.sin(h),ry=Math.cos(h),hx=Math.cos(h),hy=Math.sin(h);
+out.set(tx+rx*side*range-hx*range*0.15,ty+ry*side*range-hy*range*0.15);
+return out;}
+/* Aim for the near side of the home anchorage, at docking distance. */
+function repairPoint(ship,home,out){
+const dx=ship.pos.x-home.pos.x,dy=ship.pos.y-home.pos.y,d=Math.sqrt(dx*dx+dy*dy)||1;
+const r=home.radius+Math.min(66,Math.max(60,ship.radius+22));
+out.set(home.pos.x+dx/d*r,home.pos.y+dy/d*r);return out;}
+/* Set aiTarget for combat: transit straight at a distant target, then swing out
+   to a beam position where the broadside bears. Returns the current distance. */
+function setCombatStation(ship,foe,preferredSide,range){
+const d=foe.pos.sub(ship.pos).mag();
+if(d>AI_TACTICS.broadsideTurn){ship.aiState='transit';ship.aiTarget.copy(foe.pos);return d;}
+const side=broadsideSide(ship,foe,preferredSide);
+broadsideStation(ship,foe,side,range||AI_TACTICS.broadsideRange,ship.aiTarget);
+ship.aiState='attack';return d;}
 function tryRepair(ship,dt){const home=islands.find(i=>i.team===ship.team);if(!home)return false;
 if(ship.pos.sub(home.pos).mag()<home.radius+70){if(ship.isPlayer)ship.fireCharges=FIRE_MAX_BASE+Save.upgLv('fire');
-if(ship.health<ship.maxHealth){ship.health=Math.min(ship.maxHealth,ship.health+0.06*dt);return true}}return false;}
+if(ship.health<ship.maxHealth){const rate=ship.isPlayer?0.06:Math.max(0.06,ship.maxHealth*0.0005);
+ship.health=Math.min(ship.maxHealth,ship.health+rate*dt);return true}}return false;}
 function collideIslands(ship){for(const isl of islands){const d=ship.pos.sub(isl.pos);const dist=d.mag();const minD=isl.radius+ship.radius-12;
 if(dist<minD&&dist>0){const n=d.norm();ship.pos=isl.pos.add(n.mul(minD));const vn=ship.vel.dot(n);if(vn<0)ship.vel=ship.vel.sub(n.mul(vn*1.5));
 if(Math.abs(vn)>2){ship.health-=3;for(let k=0;k<5;k++)spawn(ship.pos.x,ship.pos.y,'splinter');if(ship.isPlayer)shakeMag=Math.max(shakeMag,3);Snd.splash();}}}}
@@ -3337,6 +3413,7 @@ const home=teamHome[ship.team]||null;
 for(const isl of islands){
 const dx=isl.pos.x-ship.pos.x,dy=isl.pos.y-ship.pos.y;
 const own=(isl===home);
+if(own&&ship.aiRepairing)continue;
 const zone=own?(isl.radius+ship.radius+30):(isl.radius+ship.radius+70)*2.0;
 const d2=dx*dx+dy*dy;
 if(d2>=zone*zone||d2<=0)continue;
@@ -3575,6 +3652,8 @@ this.maxHealth=stats?stats.health:100;this.health=this.maxHealth;
 this.damage=stats?stats.damage:15;this.maxSpeed=stats?stats.speed:4.2;this.isBoss=stats?stats.boss:false;
 this.cooldown=0;this.cdMax=120;this.fireCharges=FIRE_MAX_BASE+Save.upgLv('fire');
 this.aiState='patrol';this.aiTarget=new Vec2(x,y);this.aiTimer=0;this.wakeAcc=0;
+this.aiSide=((Math.floor(Math.abs(x)*0.37+Math.abs(y)*0.53+this.angle*97))&1)?1:-1;this.aiFoe=null;this.aiRepairing=false;
+this.accuracy=stats&&stats.accuracy!=null?stats.accuracy:(isPlayer?1:0.6);
 this.sinking=0;this.sinkSpin=(Math.random()<0.5?-1:1)*0.03;this.dmgAcc=0;this.repairing=false;
 this.escort=new Vec2(0,0);this.stuckTimer=0;this.defendHome=false;this.raider=false;this.isTemp=false;this.pendingVolley=null;this.slot=0;
 this.burn=0;this.burnAcc=0;this.burnDmg=1.5;
@@ -3793,17 +3872,30 @@ else this.stuckTimer=Math.max(0,this.stuckTimer-dt);
    5. everything else (default squadron enemy) -> patrol/attack/
       retreat based on distance to nearest foe and own health */
 /* damaged enemies seek the medical ship (Hunt) */
+const homeIsl=teamHome[this.team]||null;
+if(!this.attractWander&&!this.isBoss&&!this.isConvoy&&!this.isTemp&&!this.isRunner&&homeIsl){
+const frac=this.health/Math.max(1,this.maxHealth);
+if(!this.aiRepairing&&frac<AI_TACTICS.repairBelow)this.aiRepairing=true;
+else if(this.aiRepairing&&frac>=AI_TACTICS.repairRecover)this.aiRepairing=false;
+}else this.aiRepairing=false;
 if(this.attractWander){this.aiState='transit';}
 else if(gameMode==='hunt'&&this.health<this.maxHealth*0.4&&medships.length>0&&this.health>0){
 this.aiState='retreat';this.aiTarget.copy(medships[0].pos);
 if(this.health>this.maxHealth*0.75)this.aiState='patrol';
+}else if(this.aiRepairing&&homeIsl){
+/* SMART RETREAT: head for a docking point on the near side of the home
+   shore, fire defensively at anything close, and rejoin once repaired. */
+this.aiState='retreat';repairPoint(this,homeIsl,this.aiTarget);
+const foe=nearestFoe(this);const d=foe?foe.pos.sub(this.pos).mag():1e9;
+if(foe&&d<260&&this.cooldown<=0)this.fireBroadside(0.65,0,foe);
 }else if(this.defendHome){
-const home=islands.find(i=>i.team===this.team);
+const home=homeIsl;
+const foe=pickFoe(this,home,560);
 let threat=null,td=Infinity;
-for(const foe of foesOf(this.team)){if(!foe||foe.health<=0||(foe.sinking&&foe.sinking>0))continue;
-if(home&&foe.pos.sub(home.pos).mag()<550){const d=foe.pos.sub(this.pos).magSq();if(d<td){td=d;threat=foe;}}}
-if(threat){this.aiState='attack';this.aiTarget.copy(threat.pos);
-const d=Math.sqrt(td);if(d<250&&this.cooldown<=0){this.fireBroadside(0.7,0);}}
+if(foe&&home&&foe.pos.sub(home.pos).mag()<550){threat=foe;td=foe.pos.sub(this.pos).magSq();}
+if(threat){this.aiState='attack';
+setCombatStation(this,threat,this.aiSide);
+const d=Math.sqrt(td);if(d<AI_TACTICS.fireReach&&this.cooldown<=0)this.fireBroadside(0.7,0,threat);}
 else{this.aiState='patrol';this.aiTimer-=dt;
 if(this.aiTimer<=0&&home){const a=Math.random()*Math.PI*2;
 this.aiTarget.set(home.pos.x+Math.cos(a)*(home.radius+130),home.pos.y+Math.sin(a)*(home.radius+130));
@@ -3828,6 +3920,10 @@ this.aiTarget.set(this.aiTarget.x+hdx/hdd*push,this.aiTarget.y+hdy/hdd*push);}}
 this.aiState='transit';
 if(obj&&obj.waypoints&&obj.wpIdx<obj.waypoints.length)this.aiTarget.copy(obj.waypoints[obj.wpIdx]);
 else if(obj&&obj.dest)this.aiTarget.copy(obj.dest);
+/* A merchantman still mans her guns: she keeps her course but fires a
+   defensive broadside at anything that gets close enough to threaten her. */
+const foe=pickFoe(this);
+if(foe&&foe.pos.sub(this.pos).mag()<240&&this.cooldown<=0)this.fireBroadside(0.55,0,foe);
 }else if(this.team===0&&player&&!this.defendHome){
 /* formation escort: hold wing slot off the player's bow, rotate with heading */
 const side=this.slot%2===0?-1:1;
@@ -3876,21 +3972,19 @@ if(dd<clear*1.25){const ca=Math.cos(player.angle),sa=Math.sin(player.angle),rx=-
 this.maxSpeed=cruise*0.2;this.aiTarget.set(player.pos.x-ca*(clear+120)-sa*sd*clear*1.3,player.pos.y-sa*(clear+120)+ca*sd*clear*1.3);this.onStation=false;}}
 /* crowding on sail to regain station, otherwise fighting trim */
 this.aiState=(!this.onStation&&gap>150)?'transit':'attack';
-const foe=nearestFoe(this);const d=foe?foe.pos.sub(this.pos).mag():1e9;
+const protect=(obj&&obj.convoy&&obj.convoy.health>0)?obj.convoy:player;
+const foe=pickFoe(this,protect,AI_TACTICS.protectRange);
+const d=foe?foe.pos.sub(this.pos).mag():1e9;
 /* Break station to engage. A consort that holds its slot come what
    may is decoration; one that closes to a broadside and then rejoins
    is a consort. It steers for a point off the enemy's beam rather
    than straight at her, so it arrives alongside and shooting instead
    of bows-on with its guns pointing at empty sea. */
 if(foe&&d<FLEET.escortEngage){
-const to=foe.pos.sub(this.pos).norm();
-const beam=new Vec2(-to.y,to.x);
 const sideSign=(this.slot%2===0)?1:-1;
-const st=FLEET.escortStandoff;
-this.aiTarget.set(foe.pos.x-to.x*st+beam.x*st*0.55*sideSign,
-                  foe.pos.y-to.y*st+beam.y*st*0.55*sideSign);
+broadsideStation(this,foe,broadsideSide(this,foe,sideSign),FLEET.escortStandoff,this.aiTarget);
 this.maxSpeed=chaseTop;}
-if(foe&&d<340&&this.cooldown<=0){this.fireBroadside(0.7,0);}
+if(foe&&d<AI_TACTICS.fireReach&&this.cooldown<=0){this.fireBroadside(0.7,0,foe);}
 /* Keep clear of the flagship. Whatever the slot or the engagement
    says, a consort's steering point is pushed out of the player's own
    water, so the wing forms up AROUND her instead of through her. */
@@ -3906,37 +4000,32 @@ this.aiTarget.set(this.aiTarget.x+cdx/cdd*push,this.aiTarget.y+cdy/cdd*push);}}
 if(this.isRunner){this.aiState='retreat';}
 else if(this.siege&&this.sieging()){}
 else if(this.huntZone&&obj&&obj.zone){
-this.aiState='attack';this.aiTarget.copy(obj.zone);
-const dz=this.pos.sub(obj.zone).mag();
-if(dz<250&&this.cooldown<=0){this.fireBroadside(0.7,0);}}
+const zone=obj.zone,zr=OBJ_TUNE.blockadeZone;
+const dz=this.pos.sub(zone).mag();
+if(dz>zr*1.15){this.aiState='transit';this.aiTarget.copy(zone);}
 else{
-const foe=(this.huntConvoy&&obj&&obj.convoy&&obj.convoy.health>0)?obj.convoy:player;
-const d=foe?Math.sqrt(foe.pos.sub(this.pos).magSq()):1e9;
-if(foe&&d<1100){this.aiState='attack';this.aiTarget.copy(foe.pos);
-if(d<250&&this.cooldown<=0){this.fireBroadside(0.7,0);}}
-else{this.aiState='transit';if(foe)this.aiTarget.copy(foe.pos);}}
+/* Once inside the held water, orbit the anchorage instead of parking on
+   the flag: harder to hit, still inside the zone, and guns sweep the approaches. */
+const ang=Math.atan2(this.pos.y-zone.y,this.pos.x-zone.x);
+this.aiState='attack';this.aiTarget.set(zone.x+Math.cos(ang+0.65)*zr*0.55,zone.y+Math.sin(ang+0.65)*zr*0.55);}
+const foe=pickFoe(this,zone,AI_TACTICS.protectRange);
+const d=foe?foe.pos.sub(this.pos).mag():1e9;
+if(foe&&d<AI_TACTICS.fireReach&&this.cooldown<=0)this.fireBroadside(0.7,0,foe);}
+else{
+const foe=pickFoe(this);
+if(foe){
+const d=setCombatStation(this,foe,this.aiSide);
+if(d<AI_TACTICS.fireReach&&this.cooldown<=0)this.fireBroadside(0.7,0,foe);
+}else{this.aiState='patrol';this.aiTimer-=dt;if(this.aiTimer<=0){this.aiTarget=safePoint();this.aiTimer=250+Math.random()*250;}}
+}
 }else{
-if(this.health<this.maxHealth*0.3&&!this.isBoss){this.aiState='retreat';const home=islands.find(i=>i.team===this.team);if(home)this.aiTarget.copy(home.pos);if(this.health>this.maxHealth*0.6)this.aiState='attack';}
-else{
-/* A hunter assigned to the trader must AIM at the trader, not merely
-   steer toward her. The escort objective was setting aiTarget on these
-   ships after their update had already run, so they closed on the
-   convoy but kept firing at whatever their own targeting had picked --
-   almost always the player. Measured: hunters closed to within 58 of
-   the trader and she still finished three voyages out of three at
-   98-100% hull, which made escort a guaranteed three stars and no test
-   of anything. Choosing the target here fixes steering and gunnery
-   together. */
-const foe=(this.huntConvoy&&obj&&obj.convoy&&obj.convoy.health>0)?obj.convoy:nearestFoe(this);
-const d=foe?Math.sqrt(foe.pos.sub(this.pos).magSq()):1e9;
-if(foe&&d<700){this.aiState='attack';this.aiTarget.copy(foe.pos);
-if(d<250&&this.cooldown<=0){this.fireBroadside(0.7,0);}}
-else if(foe){
-/* Same reasoning: an enemy with no one in range used to wander to a
-   random safe point at patrol speed and could sit out an entire
-   voyage. If there is a foe on the map at all, close on it. */
-this.aiState='transit';this.aiTarget.copy(foe.pos);}
-else{this.aiState='patrol';this.aiTimer-=dt;if(this.aiTimer<=0){this.aiTarget=safePoint();this.aiTimer=250+Math.random()*250;}}}}
+/* Regular squadron enemies share the same tactical core: choose the most
+   valuable target, swing onto her beam and hold fire until the guns bear. */
+const foe=pickFoe(this);
+if(foe){
+const d=setCombatStation(this,foe,this.aiSide);
+if(d<AI_TACTICS.fireReach&&this.cooldown<=0)this.fireBroadside(0.7,0,foe);
+}else{this.aiState='patrol';this.aiTimer-=dt;if(this.aiTimer<=0){this.aiTarget=safePoint();this.aiTimer=250+Math.random()*250;}}}
 }
 }
 /* siege work: returns false once there is no wall left to batter */
@@ -3944,8 +4033,9 @@ sieging(){
 const home=islands.find(i=>i.team!==this.team&&i.team>=0&&i.fort&&i.fort.hp>0);
 if(!home){this.siege=false;return false;}
 const dp=(player&&player.health>0&&!(player.sinking>0))?player.pos.sub(this.pos).mag():1e9;
-if(dp<(this.siegeEngaged?SIEGE.disengage:SIEGE.engage)){this.siegeEngaged=true;this.aiState='attack';this.aiTarget.copy(player.pos);
-if(dp<250&&this.cooldown<=0)this.fireBroadside(0.7,0);return true;}
+if(dp<(this.siegeEngaged?SIEGE.disengage:SIEGE.engage)){this.siegeEngaged=true;this.aiFoe=player;
+setCombatStation(this,player,this.aiSide);
+if(dp<AI_TACTICS.fireReach&&this.cooldown<=0)this.fireBroadside(0.7,0,player);return true;}
 this.siegeEngaged=false;
 const F=home.fort,fb=Math.atan2(F.pos.y-home.pos.y,F.pos.x-home.pos.x),R=home.radius+SIEGE.ring;
 const cur=Math.atan2(this.pos.y-home.pos.y,this.pos.x-home.pos.x),dc=this.pos.sub(home.pos).mag(),off=deltaAngle(fb,cur);
@@ -3968,7 +4058,7 @@ return r<0.6?0:(r<0.85?1:2);}
    Projectile below for what happens on impact per ammo type). charge
    (0-1, from how long the player held the fire button, or a fixed
    AI value) scales muzzle velocity and damage together. */
-fireVolley(sideDir,charge,ammo){
+fireVolley(sideDir,charge,ammo,aim){
 const fwd=new Vec2(Math.cos(this.angle),Math.sin(this.angle));
 const power=5+charge*8;
 /* Damage bonus by allegiance. Player and escorts both derive theirs
@@ -3984,7 +4074,13 @@ if(this.isPlayer&&boosts.damage>0)dmgBonus+=8;
 const myClass=SHIP_CLASSES[Math.min(this.tier,SHIP_CLASSES.length-1)];
 const nShot=Math.max(3,Math.min(9,3+Math.floor((myClass&&myClass.guns?myClass.guns:16)/25)));
 for(let i=0;i<nShot;i++){const off=(i-(nShot-1)/2)*12,fo=fwd.mul(off);
-const p=new Projectile(this.pos.add(sideDir.mul(20)).add(fo),sideDir.mul(power).add(this.vel),ammo,this.team);
+const mz=this.pos.add(sideDir.mul(20)).add(fo);
+let vx=sideDir.x*power+this.vel.x,vy=sideDir.y*power+this.vel.y;
+/* AI captains with a chosen foe aim each gun at her led position rather
+   than firing blindly on the beam. The player's manual broadside (no aim
+   point) is untouched. */
+if(aim){const ax=aim.x-mz.x,ay=aim.y-mz.y,al=Math.sqrt(ax*ax+ay*ay)||1;vx=ax/al*power+this.vel.x;vy=ay/al*power+this.vel.y;}
+const p=new Projectile(mz,new Vec2(vx,vy),ammo,this.team);
 p.dmgBonus=dmgBonus;p.src=this.isPlayer?'player':(this.team===0?'ally':'enemy');projectiles.push(p);
 spawn(this.pos.x+sideDir.x*26+fo.x,this.pos.y+sideDir.y*26+fo.y,'flash');
 spawn(this.pos.x+sideDir.x*30+fo.x,this.pos.y+sideDir.y*30+fo.y,'smoke');
@@ -4001,11 +4097,22 @@ shakeMag=Math.max(shakeMag,Math.min(10,4+charge*6));
 screenFlash(0.05+charge*0.07,'#ffcf7a');
 Snd.cannon(charge);}
 else if(player){const d=this.pos.sub(player.pos).mag();if(d<800)Snd.cannon(charge*Math.max(0.1,0.45-d/2000));}}
-fireBroadside(charge,ammo){
+fireBroadside(charge,ammo,target){
 if(this.cooldown>0)return;
 if(!this.isPlayer&&this.canSpecial)ammo=this.pickAmmo();
 const rightDir=new Vec2(Math.cos(this.angle+Math.PI/2),Math.sin(this.angle+Math.PI/2));
 let hasRight=false,hasLeft=false;
+if(target){
+/* AI captain firing at one chosen foe: only loose the side whose guns
+   actually bear on her, and hold fire if she is still fine on the bow or
+   quarter. This turns the old "any target within 400" trigger, which
+   wasted whole broadsides into empty water, into a real firing decision. */
+if(target.health>0&&!(target.sinking>0)){
+const rx=target.pos.x-this.pos.x,ry=target.pos.y-this.pos.y,d=Math.sqrt(rx*rx+ry*ry);
+if(d<520){
+const side=rx*rightDir.x+ry*rightDir.y,need=Math.max(32,d*0.26);
+if(side>need)hasRight=true;else if(side<-need)hasLeft=true;}}}
+else{
 for(const f of foesOf(this.team)){if(!f||f.health<=0||(f.sinking&&f.sinking>0))continue;
 const rel=f.pos.sub(this.pos);if(rel.mag()>400)continue;
 const side=rel.dot(rightDir);if(side>20)hasRight=true;else if(side<-20)hasLeft=true;}
@@ -4017,7 +4124,8 @@ for(const isl of islands){
 const F=isl.fort;if(!F||F.hp<=0||isl.team<0||isl.team===this.team)continue;
 /* measured to the island, so the guns bear on the battery from any side of it */
 const rel=isl.pos.sub(this.pos);if(rel.mag()>400+isl.radius)continue;
-const side=rel.dot(rightDir);if(side>20)hasRight=true;else if(side<-20)hasLeft=true;}
+const side=rel.dot(rightDir);if(side>20)hasRight=true;else if(side<-20)hasLeft=true;}}
+if(target&&!hasRight&&!hasLeft)return;
 let useAmmo=ammo;
 if(this.isPlayer&&useAmmo===2){if(this.fireCharges>0)this.fireCharges--;else useAmmo=0;}
 let reloadMult=this.isPlayer?Math.pow(0.97,Save.upgLv('reload')):1;
@@ -4036,10 +4144,20 @@ if(this.slowT>0)reloadMult*=ammoDef(1).slow.reload;
 const baseCd=this.isPlayer?(120-charge*60):AI_RELOAD;
 this.cdMax=baseCd*reloadMult;this.cooldown=this.cdMax;
 if(this.isPlayer)firedOnce=true;
-if(hasRight&&hasLeft){this.fireVolley(rightDir,charge,useAmmo);this.pendingVolley={delay:18,charge:charge,ammo:useAmmo,side:-1};}
-else if(hasRight){this.fireVolley(rightDir,charge,useAmmo);}
-else if(hasLeft){this.fireVolley(rightDir.mul(-1),charge,useAmmo);}
-else{this.fireVolley(rightDir,charge,useAmmo);this.pendingVolley={delay:18,charge:charge,ammo:useAmmo,side:-1};}}
+/* Lead the chosen target by its own speed over the shot's flight time. The
+   captain's accuracy blends how much of that lead it trusts; low-accuracy
+   crews under-lead moving ships while veterans and flagships lead near true. */
+let aim=null;
+if(target){
+const power=5+charge*8,tx=target.pos.x-this.pos.x,ty=target.pos.y-this.pos.y;
+const dist=Math.sqrt(tx*tx+ty*ty);
+const flight=dist/Math.max(1,power)*1.15;
+const lead=clamp(this.accuracy,0.25,1);
+aim=new Vec2(target.pos.x+target.vel.x*flight*lead,target.pos.y+target.vel.y*flight*lead);}
+if(hasRight&&hasLeft){this.fireVolley(rightDir,charge,useAmmo,aim);this.pendingVolley={delay:18,charge:charge,ammo:useAmmo,side:-1};}
+else if(hasRight){this.fireVolley(rightDir,charge,useAmmo,aim);}
+else if(hasLeft){this.fireVolley(rightDir.mul(-1),charge,useAmmo,aim);}
+else{this.fireVolley(rightDir,charge,useAmmo,aim);this.pendingVolley={delay:18,charge:charge,ammo:useAmmo,side:-1};}}
 draw(time){
 const sx=pX(this.pos.x),sy=pY(this.pos.y);if(sx<-140||sx>W+140||sy<-140||sy>H+140)return;
 const dmg=1-this.health/this.maxHealth;
@@ -6129,7 +6247,12 @@ const playerTop=playerTopSpeed();
 c.cruiseSpeed=Math.max(4.2+Save.upgLv('escort_spd')*0.2,playerTop*1.02);
 c.chaseSpeed=c.cruiseSpeed*1.55;
 c.maxSpeed=c.cruiseSpeed;
-c.defendHome=!!defend;c.angle=0;c.canSpecial=!defend;return c;}
+c.defendHome=!!defend;c.angle=0;c.canSpecial=!defend;
+/* Friendly captains now carry the same finite brace allowance as enemy
+   specialists, and formation consorts also get a grapeshot charge. */
+c.braceLeft=AI_ABIL.uses;if(c.canSpecial)c.grapeLeft=Math.max(1,AI_ABIL.uses-1);
+c.accuracy=defend?0.78:0.86;
+return c;}
 /* Lay out whatever this voyage's job needs, once, after the fleet is
    in the water. Everything here leans on machinery that already
    existed and was locked to the wrong mode: the trader is an ordinary
@@ -6186,7 +6309,7 @@ c.maxHealth=Math.round(player.maxHealth*OBJ_TUNE.escortHull);c.health=c.maxHealt
    80% of your rated speed, which is the pace she kept before sail power
    followed rating */
 c.maxSpeed=Math.max(2.2,playerTopSpeed()*OBJ_TUNE.traderSpeed);
-c.damage=6;c.tier=Math.max(0,Save.curShipClass-4);
+c.damage=6;c.tier=Math.max(0,Save.curShipClass-4);c.accuracy=0.55;
 allies.push(c);obj.convoy=c;
 obj.dist=obj.dest.sub(c.pos).mag();
 /* Enemies spawn offset from waypoints along the route so they are
@@ -6328,7 +6451,8 @@ c.aiTarget.copy(wp);
 if(c.pos.sub(wp).mag()<200){obj.wpIdx++;
 if(obj.wpIdx>=obj.waypoints.length)return 'win';}}
 else return 'win';
-for(const e of enemies){if(e.huntConvoy&&e.health>0){e.aiState='attack';e.aiTarget.copy(c.pos);}}
+/* Convoy hunters choose their own target each frame; Ship.update's pickFoe
+   gives the trader priority while leaving them free to answer a close threat. */
 let rem=0;
 if(obj.wpIdx<obj.waypoints.length){
 rem+=c.pos.sub(obj.waypoints[obj.wpIdx]).mag();

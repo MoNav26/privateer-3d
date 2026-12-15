@@ -49,6 +49,14 @@ A graphics-focused copy of **The Privateer 3D — Build 145 (Step 20)**. The gam
 
 ![Settings — View: 3D and 2.5D](screenshots/view-toggle.png)
 
+### AI overhaul
+- **Fleet-wide tactical core:** every non-player captain now scores targets by distance, wounded hulls, the threat a foe poses to the ship, merchant or anchorage it is protecting, convoy priority, and target stickiness.
+- **Broadside tactics:** ships close on their chosen foe, then swing onto her beam at proper broadside range instead of steering bow-first into her. Guns only fire when the target is actually inside the broadside arc, and each AI shot is aimed at the target’s led position. A ship’s accuracy stat now controls how much of that lead it trusts.
+- **Survival:** non-boss AI ships and consorts that fall below 30% hull head for docking water on the near side of their home anchorage, fire defensively while retreating, repair at a useful rate, and rejoin the fight at 62%. Hunt ships keep using the medical ship.
+- **Friendly captains:** consorts and home defenders carry limited brace charges, formation consorts also carry a grapeshot charge, consorts have veteran accuracy, and the merchantman fires a defensive broadside when threatened.
+- **Mission-aware behavior:** convoy hunters still prioritise the trader but can answer a close attacker; blockade raiders orbit inside the held water; siege ships switch to beam tactics when engaged; home defenders pick the threat closest to their fort.
+- No ship hull, gun, speed, damage or win-condition numbers were changed. Existing mission roles and objective scripts remain in place.
+
 ## Before / after
 
 Both images below show the original Build 145 on the left and this edition on the right, captured at the same resolution and deterministic scene. All four comparison images are 3200×900.
