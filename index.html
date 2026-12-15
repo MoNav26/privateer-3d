@@ -127,6 +127,7 @@ transition:transform .12s,box-shadow .12s;color:#2a1c0c;line-height:1}
 .diff.medium{background:linear-gradient(160deg,#8a6a2a,#6a4e1e)}
 .diff.hard{background:linear-gradient(160deg,#8a3324,#6a2418)}
 .diff.sel{outline:3px solid var(--gold);outline-offset:2px}
+.diff:disabled{opacity:.4;cursor:not-allowed;transform:none}
 .searow{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:7px;margin:8px 0}
 .sea{pointer-events:auto;cursor:pointer;aspect-ratio:1;border-radius:6px;border:2px solid #3a2311;background:linear-gradient(160deg,#5c4a2a,#4a3a20);color:#ffe9c4;font-family:"Pirata One",Georgia,serif;font-size:clamp(calc(13px * var(--fs)),calc(2vw * var(--fs)),calc(16px * var(--fs)));display:flex;align-items:center;justify-content:center;transition:transform .12s}
 .sea:hover:not(:disabled){transform:translateY(-2px)}
@@ -1393,11 +1394,15 @@ function unY(sy){return sy/VIEW.tilt+camY;}
    coordinates and its height -- these take all three at once and ask the
    3D view when it is running, falling back to the flat 2D mapping. */
 const _wp={x:0,y:0,vis:true};
+/* Player view preference: 3D when WebGL is available, otherwise the tilted
+   2.5D Canvas renderer. Persisted like the other interface options. */
+let viewMode3D=(lsGet('pv_viewmode')!=='25d');
+function use3DView(){return !!(window.G3&&G3.ok&&viewMode3D);}
 function wproj(wx,wy,h){
-if(window.G3&&G3.ok)return G3.project(wx,wy,h||0,_wp);
+if(use3DView())return G3.project(wx,wy,h||0,_wp);
 _wp.x=pX(wx);_wp.y=pY(wy,h);_wp.vis=true;return _wp;}
 function wunproj(sx,sy){
-if(window.G3&&G3.ok)return G3.unproject(sx,sy);
+if(use3DView())return G3.unproject(sx,sy);
 return {x:unX(sx),y:unY(sy)};}
 /* Depth key. Painter's order on a tilted plane is simply "further
    away first", and further away means smaller world y. */
@@ -2134,7 +2139,7 @@ showScreen(roseSVG('#8a3324')+
 (slots.length?('<h2>SAVED CAPTAINS</h2>'+slotHtml+'<div class="rule"><span class="anchor">⚓</span></div>'):'')+
 '<div class="modebtns">'+
 '<button class="mode big" data-action="newgame"><b>⛵ NEW VOYAGE</b><span>Forge a new captain\'s legend — your old logs are kept safe</span></button>'+
-'<button class="mode" data-action="settings"><b>⚙ SETTINGS</b><span>Sound & HUD size</span></button>'+
+'<button class="mode" data-action="settings"><b>⚙ SETTINGS</b><span>Sound, HUD & view</span></button>'+
 '<button class="mode" data-action="help"><b>📖 HELP</b><span>The captain\'s guide</span></button>'+
 '<button class="mode" data-action="savein"><b>📥 IMPORT CAPTAIN</b><span>Read a saved log back into port</span></button>'+
 '</div>'+
@@ -2439,6 +2444,15 @@ showScreen(roseSVG('#8a3324')+'<div class="overline">Settings</div><h1>SOUND & <
 '<div class="volrow"><label>Cursor Helm</label><button class="diff medium '+(cursorHelm?'sel':'')+'" data-action="ms_helm" style="flex:1">'+(cursorHelm?'ON':'OFF')+'</button><span class="val">'+(cursorHelm?'\u2713':'')+'</span></div>'+
 '<div class="volrow"><label>Auto Broadside</label><button class="diff medium '+(autoBroadside?'sel':'')+'" data-action="ms_broad" style="flex:1">'+(autoBroadside?'ON':'OFF')+'</button><span class="val">'+(autoBroadside?'\u2713':'')+'</span></div>'+
 '<div class="windnote">Cursor Helm steers toward the pointer; WASD always overrides it. Auto Broadside swings the ship abeam before firing when the crosshair is on an enemy.</div>'+
+'<h2>View</h2>'+
+(function(){
+const can3D=!!(window.G3&&G3.ok),active3D=can3D&&viewMode3D;
+return '<div class="volrow"><label>Renderer</label>'+
+'<button class="diff medium '+(active3D?'sel':'')+'" data-action="viewmode" data-v="3d" style="flex:1" '+(can3D?'':'disabled')+'>3D</button>'+
+'<button class="diff medium '+(!active3D?'sel':'')+'" data-action="viewmode" data-v="25d" style="flex:1">2.5D</button>'+
+'<span class="val">'+(active3D?'\u2713':'')+'</span></div>'+
+'<div class="windnote">'+(can3D?'3D renders the full Three.js scene. 2.5D uses the lighter, tilted Canvas view with the same rules and controls.':'3D is not available in this browser — the 2.5D Canvas view is in use.')+'</div>';
+})()+
 '<h2>Sound</h2>'+
 '<div class="volrow"><label>Music</label><input type="range" id="v_music" min="0" max="100" value="'+Math.round(Snd.musicVol*100)+'"><span class="val">'+Math.round(Snd.musicVol*100)+'%</span></div>'+
 '<div class="volrow"><label>Effects</label><input type="range" id="v_sfx" min="0" max="100" value="'+Math.round(Snd.sfxVol*100)+'"><span class="val">'+Math.round(Snd.sfxVol*100)+'%</span></div>'+
@@ -2487,7 +2501,7 @@ showScreen(roseSVG('#8a3324')+'<div class="overline">Battle Paused</div><h1>AT <
 '<div class="goldbar"><span>💰 '+runGold+' this voyage</span><span>⚔ '+runKills+' sunk</span></div>'+
 '<div class="modebtns">'+
 '<button class="mode" data-action="resume"><b>RESUME BATTLE</b><span>Return to the fray</span></button>'+
-'<button class="mode" data-action="settings"><b>SETTINGS</b><span>Sound & HUD size</span></button>'+
+'<button class="mode" data-action="settings"><b>SETTINGS</b><span>Sound, HUD & view</span></button>'+
 '<button class="mode" data-action="help"><b>📖 HELP</b><span>The captain\'s guide</span></button>'+
 '<button class="mode" data-action="abandon"><b>RETURN TO PORT</b><span>Abandon the current battle</span></button>'+
 '</div>');
@@ -5657,7 +5671,7 @@ const n=t==='rain'?140:(t==='snow'?120:(t==='ember'?80:(t==='ghost'?50:0)));
 for(let i=0;i<n;i++)weatherPs.push({x:Math.random()*W,y:Math.random()*H,s:3+Math.random()*5,ph:Math.random()*Math.PI*2});}
 /* In the 3D build the rain, snow, embers and fog are drawn in the 3D view;
    this still runs the lightning (which can strike your ship) and its flash. */
-function drawWeather(dt,time){const t=(window.G3&&G3.ok)?'none':(weather.storm?'rain':currentBiome.particle);
+function drawWeather(dt,time){const t=use3DView()?'none':(weather.storm?'rain':currentBiome.particle);
 if(t==='rain'){ctx.strokeStyle='rgba(200,225,250,0.4)';ctx.lineWidth=1.5;ctx.beginPath();
 for(const d of weatherPs){d.y+=d.s*2*dt;d.x-=d.s*dt;if(d.y>H){d.y=-10;d.x=Math.random()*W;}if(d.x<0)d.x=W;
 ctx.moveTo(d.x,d.y);ctx.lineTo(d.x-d.s*0.5,d.y+d.s*1.5);}ctx.stroke();}
@@ -5675,7 +5689,7 @@ if(weather.lightning>0){ctx.fillStyle='rgba(255,255,240,'+(weather.lightning*0.4
 else if(Math.random()<0.003){weather.lightning=1;if(player&&gameState===STATE.PLAYING&&!showHelp&&!pendingEnd&&Math.random()<0.3){
 const dmg=5;player.health-=dmg;runDamageTaken+=dmg;
 spawnDmgNumber(player.pos.x,player.pos.y,'⚡5','#ffd54f');shakeMag=6;}}}
-if(weather.fog>0&&!(window.G3&&G3.ok)){ctx.fillStyle='rgba(190,205,220,'+weather.fog+')';ctx.fillRect(0,0,W,H);}}
+if(weather.fog>0&&!use3DView()){ctx.fillStyle='rgba(190,205,220,'+weather.fog+')';ctx.fillRect(0,0,W,H);}}
 /* Circular chart scope. The world is square, so the map is scaled to
    fit the INSCRIBED square — nothing off the old rectangular map is
    lost, the corners simply are not shown. Content is clipped to the
@@ -6045,7 +6059,7 @@ ctx.font='800 '+bs(14)+'px '+FONT_UI;
 ctx.fillText(clock,x+w-padX,y+h/2);ctx.textAlign='left';}
 ctx.textBaseline='alphabetic';ctx.restore();
 /* the water you are holding still has to be visible */
-if(objective==='blockade'&&obj.zone&&!(window.G3&&G3.ok)){
+if(objective==='blockade'&&obj.zone&&!use3DView()){
 const zx=pX(obj.zone.x),zy=pY(obj.zone.y);
 ctx.save();ctx.globalAlpha=0.30+0.10*Math.sin(performance.now()/500);
 ctx.strokeStyle=obj.leak>0?'#c8642a':'#64d8c8';ctx.lineWidth=hs(2.5);ctx.setLineDash([14,12]);
@@ -6818,6 +6832,13 @@ else if(a==='ms_swap'){mouseSwap=!mouseSwap;lsSet('pv_mouseswap',mouseSwap?'1':'
 else if(a==='ms_helm'){cursorHelm=!cursorHelm;lsSet('pv_cursorhelm',cursorHelm?'1':'0');if(cursorHelm)sailTarget=null;showSettings();}
 else if(a==='ms_broad'){autoBroadside=!autoBroadside;lsSet('pv_autobroad',autoBroadside?'1':'0');showSettings();}
 else if(a==='textsize'){Save.fontScale=parseFloat(b.dataset.v)||1.0;Save.save();applyFontScale();showSettings();}
+else if(a==='viewmode'){
+const want3D=b.dataset.v==='3d';
+if(want3D&&!(window.G3&&G3.ok)){toast('3D view is not available in this browser');return;}
+viewMode3D=want3D;
+lsSet('pv_viewmode',viewMode3D?'3d':'25d');
+if(window.G3&&G3.ok&&G3.setEnabled)G3.setEnabled(viewMode3D);
+showSettings();toast(viewMode3D?'3D view enabled':'2.5D view enabled');}
 else if(a==='cos')showCos();
 else if(a==='help'){helpFrom=(gameState===STATE.PAUSED)?'pause':'main';showHelpScreen();}
 else if(a==='helpBack'){if(helpFrom==='pause')showPause();else showMain();}
@@ -7139,7 +7160,7 @@ if(wasPlaying){wasPlaying=false;buildAttract();}
 if(attractOn)tickAttract(cdt);
 }else if(gameState===STATE.PLAYING){wasPlaying=true;}
 const drawTime=performance.now()*0.001;
-const USE3D=!!(window.G3&&G3.ok);
+const USE3D=use3DView();
 if(USE3D){ctx.clearRect(0,0,W,H);G3.render(drawTime);}
 else drawOcean(drawTime);
 if(!USE3D)drawCurrents(drawTime);
@@ -9999,6 +10020,7 @@ G3.quality=Q;
 G3.autoQuality=true;
 G3.post=POST;
 G3.resize=function(){renderer.setPixelRatio(Q.pr);renderer.setSize(W,H,false);glCanvas.style.width=W+'px';glCanvas.style.height=H+'px';POST.resize();};
+G3.setEnabled=function(on){glCanvas.style.display=on?'block':'none';if(on)G3.resize();};
 let lastT=0;
 G3.render=function(time){
 const now=performance.now();watchSpeed(now);
@@ -10011,6 +10033,7 @@ POST.render(scene,camera,time);};
 G3.waveH=waveH;G3._cam=camera;G3._scene=scene;
 G3.ok=true;
 G3.resize();
+G3.setEnabled(typeof viewMode3D==='undefined'||viewMode3D);
 })();
 </script>
 

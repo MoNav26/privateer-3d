@@ -41,7 +41,13 @@ A graphics-focused copy of **The Privateer 3D — Build 145 (Step 20)**. The gam
 
 ### Presentation
 - Lighter title-screen scrim so the live sea, islands and drifting ships show through the wordmark.
-- The HUD, menus, input layout, controls and gameplay remain as in the original build.
+- The HUD, input layout, controls and gameplay remain as in the original build; Settings gains the View row described below.
+
+### View modes
+- **Settings → View** offers **3D** and **2.5D**. 3D uses the full Three.js scene; 2.5D uses the original tilted Canvas renderer with the same simulation, rules and controls. The choice is remembered between sessions.
+- If WebGL is unavailable, the 3D option is disabled and the game uses the 2.5D Canvas view automatically.
+
+![Settings — View: 3D and 2.5D](screenshots/view-toggle.png)
 
 ## Before / after
 
