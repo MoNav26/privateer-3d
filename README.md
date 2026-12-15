@@ -1,12 +1,12 @@
-# The Privateer 3D — Ultra Graphics Edition
+# The Privateer 3D — Build 145 (Step 20)
 
 A graphics-focused copy of **The Privateer 3D — Build 145 (Step 20)**. The game rules, campaign, 500 voyages, ships, controls, saves and 2D fallback are unchanged; this edition rebuilds the look of the 3D view while keeping the single-file, offline, no-build-step format.
 
 **▶ Play in your browser:** https://monav26.github.io/privateer-3d/
 
-![The Privateer 3D — Ultra Graphics Edition](screenshots/ultra-title.png)
+![The Privateer 3D](screenshots/ultra-title.png)
 
-## Ultra Graphics overhaul
+## Graphics overhaul
 
 ### Rendering pipeline
 - **HDR post-processing** — the 3D scene renders into a multisampled linear HDR target and is composited with a four-level bloom pyramid, ACES filmic tone mapping, a teal-and-gold colour grade, subtle edge chromatic aberration, gentle sharpening, a soft vignette and light film grain.
@@ -85,4 +85,4 @@ Open [index.html](index.html) in a modern desktop or mobile browser (Chrome, Edg
 
 ## Credits
 
-Based on **The Privateer 3D** by monav26 ([original repository](https://github.com/monav26/privateer-3d)). This copy adds the Ultra Graphics rendering and art pipeline on top of Build 145 (Step 20).
+Based on **The Privateer 3D** by monav26 ([original repository](https://github.com/monav26/privateer-3d)). This copy adds the enhanced rendering and art pipeline on top of Build 145 (Step 20).
