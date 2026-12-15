@@ -1,6 +1,6 @@
 # The Privateer 3D — Build 145 (Step 20)
 
-A graphics-focused copy of **The Privateer 3D — Build 145 (Step 20)**. The game rules, campaign, 500 voyages, ships, controls, saves and 2D fallback are unchanged; this edition rebuilds the look of the 3D view while keeping the single-file, offline, no-build-step format.
+A graphics-focused copy of **The Privateer 3D — Build 145 (Step 20)**. The campaign, 500 voyages, ships, controls, saves and 2D fallback are preserved; this edition rebuilds the look of the 3D view and adds a tactical AI overhaul, shared pickups, a rebalance pass, a 3D/2.5D view toggle and a previewed, confirmed Sailmaker while keeping the single-file, offline, no-build-step format.
 
 **▶ Play in your browser:** https://monav26.github.io/privateer-3d/
 
@@ -62,6 +62,11 @@ A graphics-focused copy of **The Privateer 3D — Build 145 (Step 20)**. The gam
 - When no hostile is close enough to threaten them, consorts, home defenders and escorts now actively steer out of formation to fetch nearby flotsam and power-ups, then rejoin their post. A close enemy, a retreat for repairs or a threatened anchorage cancels the detour. The convoy stays on its route and collects whatever falls directly on it.
 - Gold and salvage cargo still credit the captain. Health and ammunition drops restore the ally that took them, and timed gust, hot-shot and reinforced power-ups buff that ally directly. Escort power-ups still summon a temporary consort, while health and powder power-ups top up the collector.
 - Enemies are not eligible to collect these items.
+
+### Sailmaker confirmation and preview
+- The Sailmaker now shows a small **ship preview** beside the Sails, Hull Paint, Figurehead and Flag swatches. It wears the current wardrobe, or the cosmetic currently waiting for confirmation.
+- Choosing an unowned cosmetic no longer purchases it immediately. It highlights the choice, previews it on the ship and opens a confirmation bar with the name, price and purse. **BUY** completes the purchase; **CANCEL** or **Esc** returns to the current look without spending.
+- This gate covers sails, hull paint, figureheads, flags and rigging traditions in both Campaign and Free Roam. Already-owned items still equip immediately, and on narrow screens the preview stacks above the swatches.
 
 ### Balance pass after the AI overhaul
 - **Enemy gunnery:** campaign captains cap at 90% accuracy instead of 100%, and accuracy grows more slowly at the top end. Even the best captain leaves 10% of the lead on the table.

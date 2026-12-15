@@ -157,6 +157,31 @@ transition:transform .12s,box-shadow .12s;color:#2a1c0c;line-height:1}
 .cosb:hover:not(:disabled){transform:translateY(-2px)}.cosb:disabled{opacity:.35;cursor:not-allowed}
 .cosb.sel{outline:3px solid var(--gold);outline-offset:1px}
 .cosb .sw{display:block;width:16px;height:16px;border-radius:50%;margin:0 auto 4px;border:1px solid rgba(0,0,0,.3)}
+/* Sailmaker: the ship preview sits beside the paint rows. The rows are
+   a little tighter than the full-width grid so the pair fits in the
+   panel's right column without pushing the preview off the page. */
+.cosSplit{display:grid;grid-template-columns:minmax(220px,320px) minmax(0,1fr);gap:18px;align-items:start;margin:8px 0 10px}
+.cosPrevPanel{background:rgba(139,90,43,.10);border:1px solid rgba(139,90,43,.42);border-radius:8px;padding:8px}
+.cosPrevTitle{font-size:calc(10px * var(--fs));font-weight:800;letter-spacing:.12em;color:#6b4423;margin:0 0 5px 2px}
+.cosPreview{display:block;width:100%;height:auto;border:2px solid #3a2311;border-radius:6px;background:#0a2c4a}
+.cosPrevCaption{margin:7px 2px 1px;font-size:calc(10.5px * var(--fs));line-height:1.45;color:#4a2c10}
+.cosPrevCaption b{color:var(--ink)}
+.cosCol{min-width:0}
+.cosCol h2:first-child{margin-top:0}
+.cosCol .cosrow{grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:7px}
+.cosCol .cosgrid{grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:6px}
+.cosCol .cosb{font-size:calc(9px * var(--fs));padding:6px 3px}
+.cos.want,.cosb.want{outline:3px dashed var(--gold);outline-offset:2px}
+.upg.want{box-shadow:inset 0 0 0 2px var(--gold)}
+.cosConfirm{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 12px;margin:8px 0 10px;border-radius:8px;background:rgba(212,160,23,.20);border:2px solid var(--gold)}
+.cosConfirm .txt{min-width:200px;font-size:calc(12px * var(--fs));line-height:1.3;color:var(--ink)}
+.cosConfirm .txt b{display:block;font-size:calc(13px * var(--fs))}
+.cosConfirm .txt span{display:block;margin-top:2px;font-size:calc(10.5px * var(--fs));color:#6b4423;font-weight:600}
+.cosConfirm .acts{display:flex;gap:8px;flex-wrap:wrap}
+.cosConfirm button{pointer-events:auto;cursor:pointer;font-family:"Pirata One",Georgia,serif;font-size:calc(14px * var(--fs));padding:6px 12px;border-radius:7px;border:2px solid #3a2311;background:linear-gradient(160deg,#8a6a2a,#6a4e1e);color:#ffe9c4;transition:transform .12s}
+.cosConfirm button.buy{background:linear-gradient(160deg,#3a7a4a,#2a5a36)}
+.cosConfirm button:hover{transform:translateY(-2px)}
+@media (max-width:860px){.cosSplit{grid-template-columns:1fr}.cosPrevPanel{max-width:380px;margin:0 auto 4px}.cosCol h2:first-child{margin-top:8px}}
 .volrow{display:flex;align-items:center;gap:10px;margin:9px 0}
 .volrow label{width:80px;font-weight:800;font-size:calc(13px * var(--fs));color:var(--ink)}
 .volrow input[type=range]{flex:1;accent-color:var(--rope);pointer-events:auto}
@@ -953,6 +978,24 @@ function styleUnlocked(s){
 if(s.cost===0)return true;
 if(frContext())return true;                 // Free Roam: all rigs available
 return !!Save.owned['style_'+s.id];}
+/* One lookup for the Sailmaker's five purchase types. The confirmation
+   step checks the same record the old instant-buy handlers did, so its
+   price, ownership and equipment rules cannot drift apart. The lists
+   themselves are constants declared below, so they are read at call time. */
+function cosMeta(kind,id){
+if(kind==='style'){
+const st=SHIP_STYLES.find(x=>x.id===id);if(!st)return null;
+return{kind:kind,id:id,item:st,name:st.nm,label:'rigging tradition',cost:st.cost,owned:styleUnlocked(st),
+slot:null,prefix:'style_',seaOk:frContext()||maxSeaReached()>=st.unlockSea};}
+let m=null;
+if(kind==='sail')m={list:SAIL_COLS,prefix:'sail_',slot:'sail',label:'sails'};
+else if(kind==='hull')m={list:HULL_COLS,prefix:'hull_',slot:'hull',label:'hull paint'};
+else if(kind==='fig')m={list:FIGUREHEADS,prefix:'fig_',slot:'figurehead',label:'figurehead'};
+else if(kind==='flag')m={list:FLAGS,prefix:'flag_',slot:'flag',label:'flag'};
+if(!m)return null;
+const item=m.list.find(x=>x.id===id);if(!item)return null;
+return{kind:kind,id:id,item:item,name:item.nm,label:m.label,cost:item.cost,
+owned:item.cost===0||!!cosOwned()[m.prefix+id],slot:m.slot,prefix:m.prefix,seaOk:true};}
 const ACH_DEF=[
 {id:'first',nm:'First Blood',ds:'Sink your first ship',ic:'⚔',rw:50},
 {id:'unscathed',nm:'Unscathed',ds:'Win a voyage at full health',ic:'🛡',rw:100},
@@ -1310,6 +1353,10 @@ let showHelp=false,settingsFrom='menu',helpFrom='main',runGold=0,runDamageTaken=
    the squadron you must beat. */
 let runGuardSunk=0,runGuardTotal=0;
 let pendingDeleteSlot=-1,pendingRenameSlot=-1;
+/* Sailmaker purchase awaiting a second click: {kind:'sail'|'hull'|'fig'|
+   'flag'|'style', id:'...'}. Set after choosing an unowned cosmetic and
+   cleared by Confirm, Cancel, or leaving the Sailmaker. */
+let pendingCos=null;
 let currentBiome=BIOMES[0],weather={storm:false,fog:0,lightning:0},weatherPs=[];
 let oarStamina=100,oarExhausted=false,oarsActive=false,allyRespawnTimer=0;
 /* OARS. Rowing is a sprint, not a second engine. The Sails upgrade used to
@@ -2392,16 +2439,45 @@ showScreen(roseSVG('#8a3324')+'<div class="overline">Captain\'s Log</div><h1>DEE
 '<h2>Deeds</h2>'+rows+
 '<div class="modebtns"><button class="mode" data-action="menu"><b>BACK TO PORT</b><span>Mode select</span></button></div>');
 }
-function showCos(){
-gameState=STATE.COS;let sails='',hulls='',figs='',flags='';
+function showCos(keepPending){
+gameState=STATE.COS;
+if(!keepPending)pendingCos=null;
+const frc=frContext();
+let pendingMeta=pendingCos?cosMeta(pendingCos.kind,pendingCos.id):null;
+if(pendingCos&&(!pendingMeta||pendingMeta.owned)){pendingCos=null;pendingMeta=null;}
+/* The preview wears the current wardrobe, and while a purchase waits it
+   previews the candidate cosmetic on the same hull. */
+const viewSkin={sail:cosGet('sail','white'),hull:cosGet('hull','natural'),
+figurehead:cosGet('figurehead','none'),flag:cosGet('flag','teal')};
+let viewStyle=styleIdx(activeStyle().id);
+if(pendingMeta){
+if(pendingMeta.kind==='style')viewStyle=styleIdx(pendingMeta.id);
+else viewSkin[pendingMeta.slot]=pendingMeta.id;}
+const nmOf=(list,id,dflt)=>{const it=list.find(c=>c.id===id);return it?it.nm:dflt;};
+const lookCaption='Sails <b>'+nmOf(SAIL_COLS,viewSkin.sail,'White')+'</b> \u00b7 Hull <b>'+
+nmOf(HULL_COLS,viewSkin.hull,'Natural')+'</b><br>Figurehead <b>'+nmOf(FIGUREHEADS,viewSkin.figurehead,'None')+
+'</b> \u00b7 Flag <b>'+nmOf(FLAGS,viewSkin.flag,'Privateer')+'</b>';
+let confirmBar='';
+if(pendingMeta){
+const costLine=frc?'Free Roam Pool \u2014 no campaign gold is spent':
+goldStr(pendingMeta.cost)+' gold \u00b7 Purse '+goldStr(cosGold());
+confirmBar='<div class="cosConfirm"><div class="txt"><b>Buy '+pendingMeta.name+' '+pendingMeta.label+'?</b>'+
+'<span>'+costLine+'</span></div><div class="acts">'+
+'<button data-action="cosbuycancel">CANCEL</button>'+
+'<button class="buy" data-action="cosbuyconfirm">'+(pendingMeta.kind==='style'?'BUY &amp; RIG':'BUY')+'</button></div></div>';}
+let sails='',hulls='',figs='',flags='';
 for(const s of SAIL_COLS){const owned=s.cost===0||cosOwned()['sail_'+s.id];
-sails+='<button class="cos '+(cosGet('sail','white')===s.id?'sel':'')+'" style="background:'+s.col+'" data-action="sail" data-id="'+s.id+'" '+(owned||cosGold()>=s.cost?'':'disabled')+' title="'+s.nm+(s.cost?' ('+s.cost+'g)':'')+'"></button>';}
+const want=pendingMeta&&pendingMeta.kind==='sail'&&pendingMeta.id===s.id?' want':'';
+sails+='<button class="cos '+(cosGet('sail','white')===s.id?'sel':'')+want+'" style="background:'+s.col+'" data-action="sail" data-id="'+s.id+'" '+(owned||cosGold()>=s.cost?'':'disabled')+' title="'+s.nm+(s.cost?' ('+s.cost+'g)':'')+'"></button>';}
 for(const h of HULL_COLS){const owned=h.cost===0||cosOwned()['hull_'+h.id];
-hulls+='<button class="cos '+(cosGet('hull','natural')===h.id?'sel':'')+'" style="background:'+h.col+'" data-action="hullp" data-id="'+h.id+'" '+(owned||cosGold()>=h.cost?'':'disabled')+' title="'+h.nm+(h.cost?' ('+h.cost+'g)':'')+'"></button>';}
+const want=pendingMeta&&pendingMeta.kind==='hull'&&pendingMeta.id===h.id?' want':'';
+hulls+='<button class="cos '+(cosGet('hull','natural')===h.id?'sel':'')+want+'" style="background:'+h.col+'" data-action="hullp" data-id="'+h.id+'" '+(owned||cosGold()>=h.cost?'':'disabled')+' title="'+h.nm+(h.cost?' ('+h.cost+'g)':'')+'"></button>';}
 for(const f of FIGUREHEADS){const owned=f.cost===0||cosOwned()['fig_'+f.id];
-figs+='<button class="cosb '+(cosGet('figurehead','none')===f.id?'sel':'')+'" data-action="fig" data-id="'+f.id+'" '+(owned||cosGold()>=f.cost?'':'disabled')+'><span class="sw" style="background:'+(f.col||'transparent')+'"></span>'+f.nm+'</button>';}
+const want=pendingMeta&&pendingMeta.kind==='fig'&&pendingMeta.id===f.id?' want':'';
+figs+='<button class="cosb '+(cosGet('figurehead','none')===f.id?'sel':'')+want+'" data-action="fig" data-id="'+f.id+'" '+(owned||cosGold()>=f.cost?'':'disabled')+'><span class="sw" style="background:'+(f.col||'transparent')+'"></span>'+f.nm+'</button>';}
 for(const f of FLAGS){const owned=f.cost===0||cosOwned()['flag_'+f.id];
-flags+='<button class="cosb '+(cosGet('flag','teal')===f.id?'sel':'')+'" data-action="flag" data-id="'+f.id+'" '+(owned||cosGold()>=f.cost?'':'disabled')+'><span class="sw" style="background:'+f.col+'"></span>'+f.nm+'</button>';}
+const want=pendingMeta&&pendingMeta.kind==='flag'&&pendingMeta.id===f.id?' want':'';
+flags+='<button class="cosb '+(cosGet('flag','teal')===f.id?'sel':'')+want+'" data-action="flag" data-id="'+f.id+'" '+(owned||cosGold()>=f.cost?'':'disabled')+'><span class="sw" style="background:'+f.col+'"></span>'+f.nm+'</button>';}
 /* Shipwright's rigging traditions. Each is a one-off purchase that
    re-rigs and re-names every hull you own; stats never change. Gated by
    BOTH gold and progress so they cannot all be bought early. Free Roam
@@ -2411,6 +2487,7 @@ for(const st of SHIP_STYLES){
 const owned=styleUnlocked(st);
 const cur=activeStyle().id===st.id;
 const seaOk=frContext()||maxSeaReached()>=st.unlockSea;
+const want=pendingMeta&&pendingMeta.kind==='style'&&pendingMeta.id===st.id?' want':'';
 let btn;
 if(cur)btn='<button disabled>\u2693</button>';
 else if(owned)btn='<button data-action="setstyle" data-id="'+st.id+'">RIG</button>';
@@ -2419,22 +2496,29 @@ else btn='<button data-action="buystyle" data-id="'+st.id+'" '+(cosGold()<st.cos
 /* A tradition is nothing but its canvas, so the row has to SHOW the
    canvas \u2014 buying a rig used to be a leap of faith based on one
    line of description. */
-styleRows+='<div class="upg"'+((owned||seaOk)?'':' style="opacity:.55"')+'>'+
+styleRows+='<div class="upg'+want+'"'+((owned||seaOk)?'':' style="opacity:.55"')+'>'+
 '<canvas class="stylePrev" data-ship="'+Save.curShipClass+'" data-style="'+styleIdx(st.id)+'" width="240" height="144"></canvas>'+
 '<div class="info">'+
 '<div class="nm">'+st.nm+(cur?' \u2693 (rigged)':'')+'</div>'+
 '<div class="ds">'+st.ds+' \u00b7 e.g. '+st.names[0]+', '+st.names[7]+', '+st.names[13]+'</div>'+
 ((owned||seaOk)?'':'<div class="ds" style="color:#8a3324;font-weight:800">Unlocks at Sea '+(st.unlockSea+1)+'</div>')+
 '</div>'+btn+'</div>';}
-const frc=frContext();
+const colorCol=
+'<h2>Sails</h2><div class="cosrow">'+sails+'</div><h2>Hull Paint</h2><div class="cosrow">'+hulls+'</div>'+
+'<h2>Figurehead</h2><div class="cosgrid">'+figs+'</div><h2>Flag</h2><div class="cosgrid">'+flags+'</div>';
 showScreen(roseSVG('#8a3324')+'<div class="overline">Sailmaker'+(frc?' \u00b7 Free Roam':'')+'</div><h1>DRESS YOUR <span>SHIP</span></h1>'+
 '<div class="rule"><span class="anchor">⚓</span></div><div class="goldbar"><span>💰 '+goldStr(cosGold())+' gold'+(frc?' (Free Roam Pool)':'')+'</span></div>'+
-'<h2>Sails</h2><div class="cosrow">'+sails+'</div><h2>Hull Paint</h2><div class="cosrow">'+hulls+'</div>'+
-'<h2>Figurehead</h2><div class="cosgrid">'+figs+'</div><h2>Flag</h2><div class="cosgrid">'+flags+'</div>'+
+confirmBar+
+'<div class="cosSplit"><div class="cosPrevPanel"><div class="cosPrevTitle">SHIP PREVIEW</div>'+
+'<canvas class="cosPreview" id="cosPreview" width="360" height="216"></canvas>'+
+'<div class="cosPrevCaption">'+lookCaption+'</div></div>'+
+'<div class="cosCol">'+colorCol+'</div></div>'+
 '<h2>Rigging Tradition</h2>'+styleRows+
 '<div class="windnote">A tradition re-rigs and re-names every hull in your dockyard. It changes nothing about how a ship sails or fights \u2014 a Baghlah and a Third-rate 74 are the same warship under different canvas. Enemy squadrons always sail the rig of their home sea.</div>'+
 '<div class="modebtns"><button class="mode" data-action="'+(frc?'freeroamback':'menu')+'"><b>BACK</b><span>'+(frc?'Free Roam voyages':'Mode select')+'</span></button></div>');
+const cv=document.getElementById('cosPreview');if(cv){try{drawShipPreview(cv,Save.curShipClass,viewStyle,viewSkin);}catch(e){}}
 overlay.querySelectorAll('.stylePrev').forEach(function(cv){try{drawShipPreview(cv,parseInt(cv.dataset.ship),parseInt(cv.dataset.style));}catch(e){}});
+if(pendingCos){const sc=overlay.querySelector('.log');if(sc)sc.scrollTop=0;}
 }
 function showDockyard(){
 gameState=STATE.SHOP;let rows='';
@@ -2642,6 +2726,9 @@ if(el===document.activeElement)return; /* native Enter/Space on a Tab-focused bu
 el.click();
 }
 function menuBack(){
+/* In the Sailmaker, Back first cancels a pending purchase rather than
+   smuggling an armed item out of the screen. */
+if(gameState===STATE.COS&&pendingCos){pendingCos=null;showCos();return;}
 const map={};
 map[STATE.MAIN]=null;map[STATE.MENU]='mainmenu';map[STATE.LEVELS]='menu';map[STATE.SHOP]='menu';
 map[STATE.ACH]='menu';map[STATE.COS]='menu';map[STATE.SETTINGS]='settingsBack';
@@ -4553,14 +4640,32 @@ const hullGradCache=Object.create(null);
 function hullGradientFor(hullCol){let g=hullGradCache[hullCol];
 if(!g){g=ctx.createLinearGradient(0,-18,0,18);g.addColorStop(0,lighten(hullCol,20));g.addColorStop(.5,hullCol);g.addColorStop(1,darken(hullCol,20));hullGradCache[hullCol]=g;}
 return g;}
-function drawShipPreview(cv,i,styleI){const sc=SHIP_CLASSES[i];if(!sc)return;const g=cv.getContext('2d');if(!g)return;const w=cv.width,h=cv.height;g.clearRect(0,0,w,h);
+function drawShipPreview(cv,i,styleI,skin){const sc=SHIP_CLASSES[i];if(!sc)return;const g=cv.getContext('2d');if(!g)return;const w=cv.width,h=cv.height;g.clearRect(0,0,w,h);
 const sky=g.createLinearGradient(0,0,0,h*0.6);sky.addColorStop(0,'#87CEEB');sky.addColorStop(1,'#b0e0e6');g.fillStyle=sky;g.fillRect(0,0,w,h*0.6);
 const sea=g.createLinearGradient(0,h*0.6,0,h);sea.addColorStop(0,'#0e6a82');sea.addColorStop(1,'#073a4e');g.fillStyle=sea;g.fillRect(0,h*0.6,w,h*0.4);
 g.save();g.translate(w/2,h*0.58);const s=(w/130)*(sc.scale||1);g.scale(s,s);
-const hullCol='#5c3a21';const hg=g.createLinearGradient(0,-18,0,18);hg.addColorStop(0,lighten(hullCol,20));hg.addColorStop(.5,hullCol);hg.addColorStop(1,darken(hullCol,20));
+/* Sailmaker passes a skin so the little preview really wears the colours
+   being chosen. Dockyard / ship-list previews pass none and keep the old
+   neutral dock look. */
+let hullCol='#5c3a21',sailCol='#f2e8d5',sailStroke='#cdbfa4',flagCol=null,figDef=null;
+if(skin){
+const hd=HULL_COLS.find(c=>c.id===skin.hull);if(hd)hullCol=hd.col;
+const sd=SAIL_COLS.find(c=>c.id===skin.sail);if(sd){sailCol=sd.col;sailStroke=darken(sailCol,22);}
+if(skin.flag){const fd=FLAGS.find(c=>c.id===skin.flag);if(fd)flagCol=fd.col;}
+if(skin.figurehead&&skin.figurehead!=='none'){figDef=FIGUREHEADS.find(c=>c.id===skin.figurehead)||null;}}
+const hg=g.createLinearGradient(0,-18,0,18);hg.addColorStop(0,lighten(hullCol,20));hg.addColorStop(.5,hullCol);hg.addColorStop(1,darken(hullCol,20));
 g.fillStyle=hg;g.beginPath();g.moveTo(42,0);g.quadraticCurveTo(22,18,-30,15);g.lineTo(-40,0);g.lineTo(-30,-15);g.quadraticCurveTo(22,-18,42,0);g.fill();g.strokeStyle='#241305';g.lineWidth=2;g.stroke();
 g.fillStyle='#96632f';g.beginPath();g.ellipse(0,0,26,10,0,0,Math.PI*2);g.fill();
-g.fillStyle='#f2e8d5';g.strokeStyle='#cdbfa4';g.lineWidth=1;const b=0.6;
+if(flagCol){g.strokeStyle='#3a2a1a';g.lineWidth=1.2;g.beginPath();g.moveTo(-34,-8);g.lineTo(-34,-27);g.stroke();
+g.fillStyle=flagCol;g.beginPath();g.moveTo(-34,-27);g.lineTo(-22,-23);g.lineTo(-34,-19);g.closePath();g.fill();}
+if(figDef&&figDef.col){g.fillStyle=figDef.col;g.beginPath();
+if(figDef.id==='eagle'){g.moveTo(42,0);g.lineTo(47,-3.5);g.lineTo(45,0);g.lineTo(47,3.5);}
+else if(figDef.id==='dragon'||figDef.id==='serpent'){g.moveTo(42,0);g.lineTo(47,-2);g.lineTo(44,0);g.lineTo(47,2);}
+else if(figDef.id==='skull'){g.arc(44.5,0,2.5,0,Math.PI*2);}
+else if(figDef.id==='mermaid'){g.arc(44,-1,2.2,0,Math.PI*2);g.moveTo(45,0.3);g.lineTo(47.5,2.3);g.lineTo(46.3,-0.2);}
+else{g.arc(44.5,0,2.6,0,Math.PI*2);}
+g.closePath();g.fill();}
+g.fillStyle=sailCol;g.strokeStyle=sailStroke;g.lineWidth=1;const b=0.6;
 /* The preview used to show a square rig whatever tradition you were
    sailing, so buying a rigging style changed nothing you could see
    until you were at sea. Hulls are shared across all six traditions
@@ -7121,40 +7226,39 @@ const def=UPG_DEF.find(u=>u.id===b.dataset.id);const cost=Save.upgCost(def);
 if(Save.curGold>=cost&&Save.upgLv(def.id)<def.max){Save.curGold-=cost;if(Save.isFR()){Save.freeroamUpgrades[def.id]=(Save.freeroamUpgrades[def.id]||0)+1;}else{Save.upgrades[def.id]=(Save.upgrades[def.id]||0)+1;}Save.save();Snd.coin();showShop();}}
 else if(a==='buystyle'){
 /* Purchase gated by gold AND campaign progress. Free Roam never buys —
-   every tradition is available there from the start. */
-const st=SHIP_STYLES.find(x=>x.id===b.dataset.id);
-if(st&&!frContext()&&maxSeaReached()>=st.unlockSea&&cosGold()>=st.cost&&!Save.owned['style_'+st.id]){
-cosSpend(st.cost);Save.owned['style_'+st.id]=true;Save.style=st.id;Save.save();Snd.fanfare();
-toast('Rigging tradition unlocked: '+st.nm);showCos();}}
+   every tradition is available there from the start. The first click
+   only arms the purchase; cosbuyconfirm does the spending. */
+const p=cosMeta('style',b.dataset.id);
+if(p&&!p.owned&&p.seaOk&&cosGold()>=p.cost){pendingCos={kind:p.kind,id:p.id};showCos(true);}}
 else if(a==='setstyle'){
 const st=SHIP_STYLES.find(x=>x.id===b.dataset.id);
 if(st&&styleUnlocked(st)){
 /* Free Roam keeps its own rig, exactly like its own gold and upgrades */
 if(frContext())Save.freeroamStyle=st.id;else Save.style=st.id;
 Save.save();showCos();}}
-else if(a==='sail'){
+else if(a==='sail'||a==='hullp'||a==='fig'||a==='flag'){
 /* All four wardrobe purchases share one shape and route through the
    isolated accessors, so Free Roam spends its own gold into its own
-   wardrobe and the campaign captain is untouched. */
-const s2=SAIL_COLS.find(x=>x.id===b.dataset.id);const O=cosOwned();
-const owned=s2.cost===0||O['sail_'+s2.id];
-if(!owned&&cosGold()>=s2.cost){cosSpend(s2.cost);O['sail_'+s2.id]=true;}
-if(owned||O['sail_'+s2.id]){cosSet('sail',s2.id);Save.save();showCos();}}
-else if(a==='hullp'){
-const h=HULL_COLS.find(x=>x.id===b.dataset.id);const O=cosOwned();
-const owned=h.cost===0||O['hull_'+h.id];
-if(!owned&&cosGold()>=h.cost){cosSpend(h.cost);O['hull_'+h.id]=true;}
-if(owned||O['hull_'+h.id]){cosSet('hull',h.id);Save.save();showCos();}}
-else if(a==='fig'){
-const f=FIGUREHEADS.find(x=>x.id===b.dataset.id);const O=cosOwned();
-const owned=f.cost===0||O['fig_'+f.id];
-if(!owned&&cosGold()>=f.cost){cosSpend(f.cost);O['fig_'+f.id]=true;}
-if(owned||O['fig_'+f.id]){cosSet('figurehead',f.id);Save.save();showCos();}}
-else if(a==='flag'){
-const f=FLAGS.find(x=>x.id===b.dataset.id);const O=cosOwned();
-const owned=f.cost===0||O['flag_'+f.id];
-if(!owned&&cosGold()>=f.cost){cosSpend(f.cost);O['flag_'+f.id]=true;}
-if(owned||O['flag_'+f.id]){cosSet('flag',f.id);Save.save();showCos();}}
+   wardrobe and the campaign captain is untouched. Unowned items just
+   arm a purchase; the confirm button below is the only spender. */
+const kind=a==='hullp'?'hull':a;
+const p=cosMeta(kind,b.dataset.id);
+if(p){
+if(p.owned){cosSet(p.slot,p.id);Save.save();showCos();}
+else if(cosGold()>=p.cost){pendingCos={kind:p.kind,id:p.id};showCos(true);}}}
+else if(a==='cosbuycancel'){pendingCos=null;showCos();}
+else if(a==='cosbuyconfirm'){
+if(pendingCos){
+const p=cosMeta(pendingCos.kind,pendingCos.id);
+if(p&&!p.owned){
+if(p.kind==='style'){
+/* Campaign traditions stay gated by progress as well as gold. */
+if(p.seaOk&&!Save.owned[p.prefix+p.id]&&cosGold()>=p.cost){
+cosSpend(p.cost);Save.owned[p.prefix+p.id]=true;Save.style=p.id;Save.save();Snd.fanfare();
+toast('Rigging tradition unlocked: '+p.name);}
+}else if(cosGold()>=p.cost){
+cosSpend(p.cost);cosOwned()[p.prefix+p.id]=true;cosSet(p.slot,p.id);Save.save();Snd.coin();}}}
+pendingCos=null;showCos();}
 });
 /* ============ MAIN LOOP ============ */
 /* The single requestAnimationFrame loop driving the whole game.
