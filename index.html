@@ -3,17 +3,17 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>The Privateer 3D — Arcade Naval Combat</title>
-<meta name="description" content="Single-file 3D arcade naval combat game powered by Three.js — sail across 10 seas and 500 voyages with fort sieges, ship boarding, living crews, visible battle damage, dynamic weather and time of day.">
+<title>The Privateer 3D — Ultra Graphics Edition</title>
+<meta name="description" content="The Privateer 3D — Ultra Graphics Edition. A single-file Three.js naval combat game with HDR bloom, cinematic grading, high-resolution ships, islands and seas, and dynamic weather across 10 seas and 500 voyages.">
 <meta name="keywords" content="The Privateer, 3D naval combat, pirate game, sailing game, Three.js, WebGL, browser game, HTML5 game, single-file game">
 <meta property="og:type" content="website">
-<meta property="og:title" content="The Privateer 3D — Arcade Naval Combat">
-<meta property="og:description" content="Command your fleet across 10 seas and 500 voyages in a single-file 3D naval combat game featuring fort sieges, boarding, living ship crews, and dynamic weather.">
+<meta property="og:title" content="The Privateer 3D — Ultra Graphics Edition">
+<meta property="og:description" content="Command your fleet across 10 seas and 500 voyages in a single-file 3D naval combat game, now with HDR bloom, cinematic grading, high-resolution ships and a reworked living ocean.">
 <meta property="og:url" content="https://monav26.github.io/privateer-3d/">
 <meta property="og:image" content="https://monav26.github.io/privateer-3d/screenshots/splash.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="The Privateer 3D — Arcade Naval Combat">
-<meta name="twitter:description" content="Single-file 3D arcade naval combat game with Three.js — 10 seas, 500 voyages, fort sieges, boarding, and living ship crews.">
+<meta name="twitter:title" content="The Privateer 3D — Ultra Graphics Edition">
+<meta name="twitter:description" content="Single-file 3D arcade naval combat game with Three.js — 10 seas, 500 voyages, fort sieges, boarding, and a cinematic graphics overhaul.">
 <meta name="twitter:image" content="https://monav26.github.io/privateer-3d/screenshots/splash.png">
 <meta name="theme-color" content="#0a2c4a">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -41,7 +41,7 @@ through it. */
 background:radial-gradient(1200px 700px at 20% 10%,rgba(30,80,120,.22),transparent 60%),radial-gradient(900px 600px at 85% 90%,rgba(20,60,95,.20),transparent 60%),linear-gradient(180deg,rgba(10,44,74,.62),rgba(8,31,56,.74))}
 /* The title carries almost no text, so it gets the lightest wash in the
    game -- just enough to keep the wordmark off the whitecaps. */
-#overlay.title{background:radial-gradient(900px 520px at 50% 46%,rgba(4,16,30,.62),transparent 70%),linear-gradient(180deg,rgba(8,31,56,.30),rgba(8,31,56,.50))}
+#overlay.title{background:radial-gradient(900px 520px at 50% 46%,rgba(4,16,30,.46),transparent 70%),linear-gradient(180deg,rgba(8,31,56,.16),rgba(8,31,56,.34))}
 #overlay.hidden{display:none}
 /* Panel widens on large displays instead of leaving most of a monitor
    empty; overflow-x is hard-off so a stray overhang can never bring the
@@ -4808,51 +4808,57 @@ let cloudSprites=[],cloudShadowSprites=[],clouds=[],lastCloudMs=0;
    becomes a cheap drawImage — less work than the per-frame ellipse
    fills this replaces, despite looking far better. */
 function makeCloudSprite(seed){
-/* Canvas size and lobe bounds are chosen so that EVERY lobe fits
-   entirely inside the canvas: lx-lr >= 0, lx+lr <= SW, and likewise in
-   y. Previously radii reached 72px while centres came within 54px of
-   an edge, so the radial gradients were clipped by the canvas boundary
-   while their alpha was still high — leaving a dead-straight cut that
-   the 2.4-4.6x draw scale magnified into a long hard edge across the
-   sky. If you change any of these five numbers, re-check all four
-   margins. */
-const SW=320,SH=190;
-const R_MIN=0.20,R_SPAN=0.13;   // radius, as a fraction of min(SW,SH)
-const X_MIN=0.32,X_SPAN=0.36;   // centre x, fraction of SW
-const Y_MIN=0.34,Y_SPAN=0.32;   // centre y, fraction of SH
+/* High-resolution, cumulus-like sprites. A cloud is built from a dozen
+   overlapping soft lobes arranged in a tight central mass (so every lobe
+   stays inside the canvas) and then eroded with multi-octave noise so the
+   outline is ragged and wispy rather than a set of smooth circles. The
+   result is used by both the 3D view and the 2D fallback. */
+const SW=640,SH=384;
 const cv=document.createElement('canvas');cv.width=SW;cv.height=SH;
 const c=cv.getContext('2d');
-/* Fewer, larger lobes than before (was 5-8 small) — a cloud should
-   read as one soft mass, not a cluster of blobs. */
-const lobes=3+Math.floor(pseudo(seed*3.1)*3);
+const lobes=8+Math.floor(pseudo(seed*3.1)*5);
 /* CRITICAL: clouds must NOT be pure white. Sea foam, whitecaps and the
    wave-texture crests are all pure white, so a white cloud is visually
    indistinguishable from the surf it floats over — which is why clouds
    appeared to BE the water. A cloud is a lit solid: warm on top where
    the sun strikes, cool and much darker underneath. That shading is
    what separates it from flat white foam. */
-const lobeAt=(i)=>({
-x:SW*(X_MIN+pseudo(seed+i*13.7)*X_SPAN),
-y:SH*(Y_MIN+pseudo(seed+i*29.3)*Y_SPAN),
-r:Math.min(SW,SH)*(R_MIN+pseudo(seed+i*7.9)*R_SPAN)});
+const lobeAt=(i)=>{
+const a=pseudo(seed+i*13.7)*Math.PI*2,rad=Math.sqrt(pseudo(seed+i*29.3));
+return{x:SW*(0.5+Math.cos(a)*0.27*rad),y:SH*(0.5+Math.sin(a)*0.17*rad),
+r:Math.min(SW,SH)*(0.18+pseudo(seed+i*7.9)*0.14)*(1.0-rad*0.24)};};
 for(let i=0;i<lobes;i++){
 const L=lobeAt(i);
 /* shaded underbelly, offset down — the offset is a fraction of the
    radius and the gradient reaches zero at r, so it stays in bounds */
-const gs=c.createRadialGradient(L.x,L.y+L.r*0.10,0,L.x,L.y+L.r*0.10,L.r*0.88);
-gs.addColorStop(0,'rgba(96,110,134,0.62)');
-gs.addColorStop(0.55,'rgba(110,125,148,0.30)');
+const gs=c.createRadialGradient(L.x,L.y+L.r*0.12,0,L.x,L.y+L.r*0.12,L.r*0.86);
+gs.addColorStop(0,'rgba(84,99,124,0.60)');
+gs.addColorStop(0.55,'rgba(104,120,146,0.28)');
 gs.addColorStop(1,'rgba(120,136,158,0)');
 c.fillStyle=gs;c.fillRect(0,0,SW,SH);}
 for(let i=0;i<lobes;i++){
 const L=lobeAt(i);
 /* warm sunlit crown, offset up */
-const g=c.createRadialGradient(L.x,L.y-L.r*0.10,0,L.x,L.y-L.r*0.10,L.r*0.86);
-g.addColorStop(0,'rgba(255,252,244,0.92)');
-g.addColorStop(0.42,'rgba(252,246,236,0.52)');
-g.addColorStop(0.78,'rgba(246,240,230,0.14)');
+const g=c.createRadialGradient(L.x,L.y-L.r*0.13,0,L.x,L.y-L.r*0.13,L.r*0.84);
+g.addColorStop(0,'rgba(255,252,244,0.86)');
+g.addColorStop(0.42,'rgba(252,246,236,0.46)');
+g.addColorStop(0.78,'rgba(246,240,230,0.12)');
 g.addColorStop(1,'rgba(240,236,228,0)');
 c.fillStyle=g;c.fillRect(0,0,SW,SH);}
+/* Erode the soft outline with tileable value noise. This is what turns a
+   bundle of gradients into something that reads as cloud. */
+{const img=c.getImageData(0,0,SW,SH),d=img.data;
+const h2=(x,y)=>{const n=Math.sin(x*127.1+y*311.7+seed*17.3)*43758.5453;return n-Math.floor(n);};
+const vn=(x,y)=>{const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy,ux=fx*fx*(3-2*fx),uy=fy*fy*(3-2*fy);
+return (h2(ix,iy)*(1-ux)+h2(ix+1,iy)*ux)*(1-uy)+(h2(ix,iy+1)*(1-ux)+h2(ix+1,iy+1)*ux)*uy;};
+const fb=(x,y)=>{let a=0.5,s=0;for(let k=0;k<5;k++){s+=a*vn(x,y);x=x*2.03+11.7;y=y*2.03+7.3;a*=0.5;}return s;};
+for(let y=0;y<SH;y++)for(let x=0;x<SW;x++){const o=(y*SW+x)*4;
+if(d[o+3]===0)continue;
+const u=x/SW,v=y/SH,n=fb(u*5.5+seed*0.13,v*4.5+seed*0.07)*0.7+fb(u*12.0,v*9.0+3.1)*0.3;
+const keep=0.34+0.66*Math.min(1,Math.max(0,(n-0.20)/0.48));
+d[o+3]=Math.round(d[o+3]*keep);
+const shade=0.88+0.18*n;d[o]=Math.min(255,d[o]*shade);d[o+1]=Math.min(255,d[o+1]*shade);d[o+2]=Math.min(255,d[o+2]*shade);}
+c.putImageData(img,0,0);}
 return cv;}
 /* Recolour a sprite while keeping its alpha, via source-in. Used to
    derive the dark shadow sprites from the white cloud sprites so both
@@ -7354,12 +7360,13 @@ if(!renderer.getContext())throw new Error('no webgl');
    Phones start one step down. Either way, if frames run slow for a couple of
    seconds the view drops resolution, then shadows, rather than stutter. */
 const MOBILE=(navigator.maxTouchPoints>0)&&Math.min(screen.width,screen.height)<900;
-const Q={pr:Math.min(window.devicePixelRatio||1,MOBILE?1.5:2),shadow:MOBILE?1024:2048,shadows:true,level:MOBILE?1:0};
+const Q={pr:Math.min(window.devicePixelRatio||1,MOBILE?1.5:2),shadow:MOBILE?2048:4096,shadows:true,level:MOBILE?1:0};
 renderer.setPixelRatio(Q.pr);
 renderer.shadowMap.enabled=true;
-renderer.shadowMap.type=THREE.PCFShadowMap;   /* filtered, with a blur radius below, for softer shadow edges */
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;   /* smooth filtered edges for crisp, soft ship shadows */
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=1.05;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
 
 /* --- TUNING ----------------------------------------------------------------- */
 const CAM={
@@ -7369,7 +7376,7 @@ span:1.0,        // share of the screen width the sea at your ship spans, in wor
 fogNear:1.15,    // haze starts this many camera-distances out...
 fogFar:3.4       // ...and swallows everything by this many
 };
-const SEA={amp:1.0,storm:1.9,seg:180};
+const SEA={amp:1.0,storm:1.9,seg:MOBILE?150:220};
 const WAVES=[
 // dirX, dirZ, wavelength, height, speed
 /* a long, slow swell: the old speeds (0.8-1.7) made the sea and every hull
@@ -7379,16 +7386,92 @@ const WAVES=[
 [ 0.30, 1.00, 190, 3.0, 0.58],
 [-0.70, 0.60, 120, 1.5, 0.74],
 [ 0.80,-0.55,  74, 0.7, 0.95]];
-const CLOUD_ALT=190,CLOUD_SCALE=0.55,CLOUD_ALPHA=0.34;
+const CLOUD_ALT=250,CLOUD_SCALE=0.33,CLOUD_ALPHA=0.15;
 
 const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(CAM.fov,1,10,20000);
 scene.fog=new THREE.Fog(0x9fc7d8,1000,3000);
 const hemi=new THREE.HemisphereLight(0xdfefff,0x1a3040,0.55);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xfff4d8,2.6);scene.add(sun);scene.add(sun.target);
+const fillLight=new THREE.DirectionalLight(0xbfe0ff,0.3);scene.add(fillLight);scene.add(fillLight.target);
 sun.castShadow=true;sun.shadow.mapSize.set(Q.shadow,Q.shadow);sun.shadow.bias=-0.0006;sun.shadow.normalBias=0.8;sun.shadow.radius=3.5;
 const sunL=new THREE.Vector3(0.5,0.8,-0.3).normalize();
 let camD=1000;
+
+/* --- CINEMATIC POST-PROCESSING -------------------------------------------------
+   The 3D scene is rendered in linear HDR into a multisampled target, then
+   composited to the screen through a four-level bloom pyramid, ACES filmic
+   tone mapping, a gentle teal-and-gold colour grade, subtle edge chromatic
+   aberration, a soft vignette and a whisper of film grain. Everything is
+   built from the embedded three.js core, so the offline single-file promise
+   (and the 2D fallback) still holds. */
+const POST=(function(){
+const hdr=renderer.capabilities.isWebGL2&&renderer.extensions.has('EXT_color_buffer_float');
+const rtType=hdr?THREE.HalfFloatType:THREE.UnsignedByteType;
+const mkRT=()=>new THREE.WebGLRenderTarget(2,2,{type:rtType,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:false,stencilBuffer:false});
+const sceneRT=new THREE.WebGLRenderTarget(2,2,{type:rtType,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:true,stencilBuffer:false,samples:renderer.capabilities.isWebGL2?(MOBILE?2:4):0});
+const mips=[];for(let i=0;i<4;i++)mips.push({a:mkRT(),b:mkRT()});
+const quadScene=new THREE.Scene(),quadCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
+const quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),null);quad.frustumCulled=false;quadScene.add(quad);
+const VS='varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}';
+const mkMat=(fs,uniforms)=>new THREE.ShaderMaterial({uniforms,vertexShader:VS,fragmentShader:fs,depthTest:false,depthWrite:false});
+const brightMat=mkMat(`uniform sampler2D tSrc;uniform vec2 uTexel;uniform float uThreshold;uniform float uKnee;varying vec2 vUv;
+vec3 pick(vec3 c){float br=max(c.r,max(c.g,c.b));float soft=clamp(br-uThreshold+uKnee,0.0,2.0*uKnee);soft=soft*soft/(4.0*uKnee+1e-4);return c*(max(soft,br-uThreshold)/max(br,1e-4));}
+void main(){vec2 t=uTexel;vec3 c=texture2D(tSrc,vUv+t*vec2(-0.5,-0.5)).rgb+texture2D(tSrc,vUv+t*vec2(0.5,-0.5)).rgb+texture2D(tSrc,vUv+t*vec2(-0.5,0.5)).rgb+texture2D(tSrc,vUv+t*vec2(0.5,0.5)).rgb;gl_FragColor=vec4(pick(c*0.25),1.0);}`,
+{tSrc:{value:null},uTexel:{value:new THREE.Vector2(1,1)},uThreshold:{value:1.0},uKnee:{value:0.45}});
+const downMat=mkMat(`uniform sampler2D tSrc;uniform vec2 uTexel;varying vec2 vUv;
+void main(){vec2 t=uTexel;vec3 c=texture2D(tSrc,vUv+t*vec2(-1.0,-1.0)).rgb+texture2D(tSrc,vUv+t*vec2(1.0,-1.0)).rgb+texture2D(tSrc,vUv+t*vec2(-1.0,1.0)).rgb+texture2D(tSrc,vUv+t*vec2(1.0,1.0)).rgb;gl_FragColor=vec4(c*0.25,1.0);}`,
+{tSrc:{value:null},uTexel:{value:new THREE.Vector2(1,1)}});
+const blurMat=mkMat(`uniform sampler2D tSrc;uniform vec2 uDir;varying vec2 vUv;
+void main(){vec3 c=texture2D(tSrc,vUv).rgb*0.227027;c+=(texture2D(tSrc,vUv+uDir*1.3846).rgb+texture2D(tSrc,vUv-uDir*1.3846).rgb)*0.316216;c+=(texture2D(tSrc,vUv+uDir*3.2307).rgb+texture2D(tSrc,vUv-uDir*3.2307).rgb)*0.070270;gl_FragColor=vec4(c,1.0);}`,
+{tSrc:{value:null},uDir:{value:new THREE.Vector2(1,1)}});
+const compMat=mkMat(`uniform sampler2D tScene,tB0,tB1,tB2,tB3;uniform vec2 uRes;uniform float uTime,uExposure,uBloom,uVignette,uGrain,uSat,uContrast,uCA,uSharpen;varying vec2 vUv;
+const mat3 AIn=mat3(vec3(0.59719,0.07600,0.02840),vec3(0.35458,0.90834,0.13383),vec3(0.04823,0.01566,0.83777));
+const mat3 AOut=mat3(vec3(1.60475,-0.10208,-0.00327),vec3(-0.53108,1.10813,-0.07276),vec3(-0.07367,-0.00605,1.07602));
+vec3 aces(vec3 c,float e){c*=e/0.6;c=AIn*c;vec3 a=c*(c+0.0245786)-0.000090537;vec3 b=c*(0.983729*c+0.4329510)+0.238081;c=AOut*(a/b);return clamp(c,0.0,1.0);}
+vec3 toSRGB(vec3 c){c=clamp(c,0.0,1.0);return mix(c*12.92,1.055*pow(c,vec3(1.0/2.4))-0.055,step(vec3(0.0031308),c));}
+vec3 sceneAt(vec2 uv){vec2 d=uv-0.5;float r2=dot(d,d);vec2 off=d*r2*uCA;return vec3(texture2D(tScene,uv+off).r,texture2D(tScene,uv).g,texture2D(tScene,uv-off).b);}
+float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+void main(){vec2 uv=vUv;vec3 c=sceneAt(uv);
+if(uSharpen>0.0001){vec2 p=1.0/uRes;vec3 nb=texture2D(tScene,uv+vec2(p.x,0.0)).rgb+texture2D(tScene,uv-vec2(p.x,0.0)).rgb+texture2D(tScene,uv+vec2(0.0,p.y)).rgb+texture2D(tScene,uv-vec2(0.0,p.y)).rgb;c+=(c-nb*0.25)*uSharpen;}
+vec3 bloom=texture2D(tB0,uv).rgb*0.42+texture2D(tB1,uv).rgb*0.28+texture2D(tB2,uv).rgb*0.19+texture2D(tB3,uv).rgb*0.11;
+c+=bloom*uBloom;c=aces(c,uExposure);
+float l=dot(c,vec3(0.2126,0.7152,0.0722));
+c=mix(vec3(l),c,uSat);c=(c-0.5)*uContrast+0.5;c=max(c,0.0);
+c+=vec3(-0.008,0.004,0.013)*(1.0-smoothstep(0.0,0.55,l));
+c+=vec3(0.028,0.012,-0.010)*smoothstep(0.55,1.0,l);
+vec2 q=(uv-0.5)*vec2(1.0,0.86);float vig=smoothstep(0.86,0.22,length(q));c*=mix(1.0,vig,uVignette);
+vec3 o=toSRGB(c);
+o+=(hash(gl_FragCoord.xy+fract(uTime)*vec2(123.4,567.8))*2.0-1.0)*uGrain*(0.45+0.55*(1.0-l));
+gl_FragColor=vec4(o,1.0);}`,
+{tScene:{value:null},tB0:{value:null},tB1:{value:null},tB2:{value:null},tB3:{value:null},uRes:{value:new THREE.Vector2(1,1)},uTime:{value:0},uExposure:{value:1},uBloom:{value:0.62},uVignette:{value:0.24},uGrain:{value:0.017},uSat:{value:1.14},uContrast:{value:1.055},uCA:{value:0.0011},uSharpen:{value:0.18}});
+function pass(mat,target){quad.material=mat;renderer.setRenderTarget(target);renderer.render(quadScene,quadCam);}
+function resize(){
+const v=new THREE.Vector2();renderer.getDrawingBufferSize(v);
+const w=Math.max(2,Math.floor(v.x)),h=Math.max(2,Math.floor(v.y));
+sceneRT.setSize(w,h);
+let bw=Math.max(2,w>>1),bh=Math.max(2,h>>1);
+for(let i=0;i<mips.length;i++){mips[i].a.setSize(bw,bh);mips[i].b.setSize(bw,bh);bw=Math.max(2,bw>>1);bh=Math.max(2,bh>>1);}
+compMat.uniforms.uRes.value.set(w,h);
+}
+const api={enabled:true,bloom:true,resize,
+   render(scene,camera,time){
+      if(!api.enabled){renderer.setRenderTarget(null);renderer.render(scene,camera);return;}
+      renderer.setRenderTarget(sceneRT);renderer.render(scene,camera);
+      if(api.bloom){
+         brightMat.uniforms.tSrc.value=sceneRT.texture;brightMat.uniforms.uTexel.value.set(1/sceneRT.width,1/sceneRT.height);pass(brightMat,mips[0].a);
+         for(let i=0;i<mips.length;i++){
+            if(i>0){downMat.uniforms.tSrc.value=mips[i-1].a.texture;downMat.uniforms.uTexel.value.set(1/mips[i-1].a.width,1/mips[i-1].a.height);pass(downMat,mips[i].a);}
+            blurMat.uniforms.tSrc.value=mips[i].a.texture;blurMat.uniforms.uDir.value.set(1/mips[i].a.width,0);pass(blurMat,mips[i].b);
+            blurMat.uniforms.tSrc.value=mips[i].b.texture;blurMat.uniforms.uDir.value.set(0,1/mips[i].b.height);pass(blurMat,mips[i].a);
+         }
+      }
+      compMat.uniforms.tScene.value=sceneRT.texture;compMat.uniforms.tB0.value=mips[0].a.texture;compMat.uniforms.tB1.value=mips[1].a.texture;compMat.uniforms.tB2.value=mips[2].a.texture;compMat.uniforms.tB3.value=mips[3].a.texture;
+      compMat.uniforms.uBloom.value=api.bloom?0.62:0.0;compMat.uniforms.uExposure.value=renderer.toneMappingExposure;compMat.uniforms.uTime.value=time*0.001;
+      quad.material=compMat;renderer.setRenderTarget(null);renderer.render(quadScene,quadCam);
+   }};
+return api;
+})();
 
 /* --- small helpers ---------------------------------------------------------- */
 const TAU=Math.PI*2;const WHITE3=new THREE.Color(1,1,1);
@@ -7425,13 +7508,14 @@ const g=new THREE.CylinderGeometry(r1==null?r0:r1,r0,L,seg||5,1);
 g.translate(0,L/2,0);
 const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());
 g.applyQuaternion(q);g.translate(a.x,a.y,a.z);return g;}
+const MAX_ANISO=Math.min(16,renderer.capabilities.getMaxAnisotropy());
 function canvasTex(w,h,draw,repeat){const cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d');draw(g,w,h);
-const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;
+const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=MAX_ANISO;
 if(repeat){t.wrapS=t.wrapT=THREE.RepeatWrapping;}return t;}
 const softDot=canvasTex(64,64,(g,w,h)=>{const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(0.5,'rgba(255,255,255,0.55)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,w,h);});
 softDot.colorSpace=THREE.NoColorSpace;
 /* tileable multi-octave value noise (R=coarse, G=medium, B=fine) for fast sea shading */
-const seaNoiseTex=canvasTex(256,256,(g,w,h)=>{
+const seaNoiseTex=canvasTex(512,512,(g,w,h)=>{
 const img=g.createImageData(w,h),d=img.data;
 const hash=(x,y,p,s)=>{const n=Math.sin(((x%p+p)%p)*127.1+((y%p+p)%p)*311.7+s*74.7)*43758.5453;return n-Math.floor(n);};
 const val=(u,v,p,s)=>{const x=u*p,y=v*p,ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy;
@@ -7446,15 +7530,19 @@ const o=(y*w+x)*4;d[o]=r*255;d[o+1]=gr*255;d[o+2]=b*255;d[o+3]=255;}
 g.putImageData(img,0,0);},true);
 seaNoiseTex.colorSpace=THREE.NoColorSpace;
 /* frothy lacy texture for wakes, bow waves, and splash rings */
-const foamTex=canvasTex(128,128,(g,w,h)=>{
+const foamTex=canvasTex(256,256,(g,w,h)=>{
 const img=g.createImageData(w,h),d=img.data;
 const hash=(x,y)=>{const n=Math.sin(x*127.1+y*311.7)*43758.5453;return n-Math.floor(n);};
 const vn=(x,y)=>{const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy,ux=fx*fx*(3-2*fx),uy=fy*fy*(3-2*fy);
 return (hash(ix,iy)*(1-ux)+hash(ix+1,iy)*ux)*(1-uy)+(hash(ix,iy+1)*(1-ux)+hash(ix+1,iy+1)*ux)*uy;};
 for(let y=0;y<h;y++)for(let x=0;x<w;x++){const u=(x/w)*2-1,v=(y/h)*2-1,r=Math.hypot(u,v);
 const env=Math.max(0,1-r);const e2=env*env*(3-2*env);
-const n=vn(x*0.14,y*0.22)*0.6+vn(x*0.32+7,y*0.45+3)*0.4;
-const lacy=Math.max(0,Math.min(1,e2*(0.52+0.95*n)));
+/* three octaves of foam body, high-frequency holes (bubbles popping) and a
+   thin bright vein network so wakes look frothy rather than like a white disc */
+const n=vn(x*0.06,y*0.095)*0.52+vn(x*0.15+7,y*0.21+3)*0.30+vn(x*0.33+2,y*0.41+9)*0.18;
+const holes=Math.max(0,vn(x*0.47+1,y*0.53+4)-0.55)*1.7;
+const vein=Math.max(0,vn(x*0.10+19,y*0.14+5)-0.62)*0.85;
+const lacy=Math.max(0,Math.min(1,e2*(0.36+1.05*n+vein)-holes*e2*0.5));
 const o=(y*w+x)*4;d[o]=d[o+1]=d[o+2]=255;d[o+3]=Math.round(lacy*255);}
 g.putImageData(img,0,0);});
 foamTex.colorSpace=THREE.NoColorSpace;
@@ -7471,13 +7559,25 @@ const SKIES={
 "The Crimson Tide":['#461c26','#c06a58'],"The World's End":['#7e8e9c','#d8dee4']};
 const pmrem=new THREE.PMREMGenerator(renderer);
 const skyScene=new THREE.Scene();
-const skyUni={uTop:{value:C('#5aa6d8')},uHor:{value:C('#d6eef6')},uSun:{value:new THREE.Vector3(0,1,0)},uSunC:{value:C('#fff4d8')}};
+const skyUni={uTop:{value:C('#5aa6d8')},uHor:{value:C('#d6eef6')},uSun:{value:new THREE.Vector3(0,1,0)},uSunC:{value:C('#fff4d8')},uCloud:{value:0.55},uTime:{value:0}};
 skyScene.add(new THREE.Mesh(new THREE.SphereGeometry(100,32,16),new THREE.ShaderMaterial({side:THREE.BackSide,uniforms:skyUni,
 vertexShader:'varying vec3 vD;void main(){vD=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
-fragmentShader:`uniform vec3 uTop;uniform vec3 uHor;uniform vec3 uSun;uniform vec3 uSunC;varying vec3 vD;
-void main(){float y=vD.y;vec3 c=mix(uHor,uTop,smoothstep(0.0,0.55,y));
-if(y<0.0)c=mix(uHor,uHor*0.35,smoothstep(0.0,-0.4,y));
-float s=max(dot(normalize(vD),normalize(uSun)),0.0);c+=uSunC*(pow(s,900.0)*2.5+pow(s,16.0)*0.12);
+fragmentShader:`uniform vec3 uTop;uniform vec3 uHor;uniform vec3 uSun;uniform vec3 uSunC;uniform float uCloud;uniform float uTime;varying vec3 vD;
+float h21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float a=0.5,s=0.0;for(int i=0;i<5;i++){s+=a*n2(p);p=p*2.03+vec2(17.1,9.2);a*=0.5;}return s;}
+void main(){vec3 d=normalize(vD);float y=d.y;vec3 c=mix(uHor,uTop,pow(smoothstep(-0.02,0.72,y),0.78));
+c+=uHor*0.16*exp(-abs(y)*5.0);
+if(y>0.015){vec2 uv=d.xz/(y+0.2)*0.42+vec2(uTime*0.003,uTime*0.0015);
+float n=fbm(uv*2.1)*0.72+fbm(uv*5.7+vec2(3.1,7.4))*0.28;
+float cov=smoothstep(0.46-uCloud*0.16,0.76,uCloud*0.45+n*0.75);
+float lit=smoothstep(0.32,0.82,n2(uv*4.4+vec2(2.0,5.0))*0.55+n2(uv*11.0)*0.45);
+vec3 shade=mix(uHor*0.60,uHor*0.96,lit);
+shade=mix(shade,uSunC,0.22*clamp(dot(d,normalize(uSun)),0.0,1.0));
+c=mix(c,shade,cov*uCloud*0.82);}
+float s=max(dot(d,normalize(uSun)),0.0);
+c+=uSunC*(pow(s,2200.0)*2.2+pow(s,180.0)*0.12);
+if(y<0.0)c=mix(c,uHor*0.34,smoothstep(0.0,-0.38,y));
 gl_FragColor=vec4(c,1.0);}`})));
 let envTex=null,skyKey='';
 const GLOWS=[];   /* lamp and beacon glows queued each frame, drawn with the particles */
@@ -7489,6 +7589,7 @@ if(storm){top.lerp(C('#3a434c'),0.65);hor.lerp(C('#6a747c'),0.6);}
 if(T&&T.k>0){top.lerp(T.topC,T.k);hor.lerp(T.horC,T.k);}
 skyUni.uTop.value.copy(top);skyUni.uHor.value.copy(hor);
 skyUni.uSun.value.copy(sunL);skyUni.uSunC.value.set(`rgb(${S.col[0]},${S.col[1]},${S.col[2]})`);
+skyUni.uCloud.value=storm?0.75:0.35;
 if(envTex)envTex.dispose();
 envTex=pmrem.fromScene(skyScene,0,0.1,200).texture;
 scene.environment=envTex;
@@ -7521,7 +7622,11 @@ if(weather&&weather.fog>0){scene.fog.near*=0.55;scene.fog.far*=0.6;}
 const sh=sun.shadow.camera,ext=camD*0.95;
 sh.left=-ext;sh.right=ext;sh.top=ext;sh.bottom=-ext;sh.near=1;sh.far=camD*6;sh.updateProjectionMatrix();
 sun.target.position.set(camTX,0,camTZ-camD*0.35);
-sun.position.copy(sunL).multiplyScalar(camD*2.5).add(sun.target.position);}
+sun.position.copy(sunL).multiplyScalar(camD*2.5).add(sun.target.position);
+/* a soft cool fill from the camera side keeps silhouettes readable and stops
+   shadowed sails and hulls turning into flat black cut-outs */
+fillLight.target.position.set(camTX,0,camTZ);
+fillLight.position.copy(camera.position).sub(fillLight.target.position).normalize().multiplyScalar(camD).add(fillLight.target.position);}
 G3.project=function(wx,wy,h,out){
 _v.set(wx,h,wy).project(camera);
 out.x=(_v.x+1)/2*W;out.y=(1-_v.y)/2*H;out.vis=_v.z>-1&&_v.z<1;return out;};
@@ -7538,19 +7643,21 @@ const t=-o.y/d.y;return {x:o.x+d.x*t,y:o.z+d.z*t};};
    a picture of every island's real coastline, blurred outward -- tells the
    water where it is shallow, where surf breaks, and where the swell must die
    down so it never washes over a beach. */
-const shoreCv=document.createElement('canvas');shoreCv.width=shoreCv.height=512;
+const shoreCv=document.createElement('canvas');shoreCv.width=shoreCv.height=1024;
 const shoreTex=new THREE.CanvasTexture(shoreCv);shoreTex.colorSpace=THREE.NoColorSpace;
 shoreTex.flipY=false;shoreTex.wrapS=shoreTex.wrapT=THREE.ClampToEdgeWrapping;shoreTex.minFilter=THREE.LinearFilter;shoreTex.generateMipmaps=false;
 const shoreM=new THREE.Vector4(-2000,-2000,4000,0);
 const seaU={
 uTime:{value:0},uAmp:{value:1},uStorm:{value:0},
 uW:{value:WV.map(w=>new THREE.Vector4(w[0],w[1],w[2],w[3]))},uWs:{value:WV.map(w=>w[4])},
-uShore:{value:shoreTex},uShoreM:{value:shoreM},uShal:{value:C('#2fb3b8')},uNoise:{value:seaNoiseTex},uFoamC:{value:C('#eef7ff')}};
-const seaMat=new THREE.MeshPhysicalMaterial({color:'#0a5068',roughness:0.22,metalness:0.0,envMapIntensity:0.85,specularIntensity:0.62});
+uShore:{value:shoreTex},uShoreM:{value:shoreM},uShal:{value:C('#2fb3b8')},uNoise:{value:seaNoiseTex},uFoamC:{value:C('#eef7ff')},
+uSunDir:{value:new THREE.Vector3(0.5,0.8,-0.3).normalize()},uSunCol:{value:C('#fff4d8')}};
+const seaMat=new THREE.MeshPhysicalMaterial({color:'#0a5068',roughness:0.20,metalness:0.0,envMapIntensity:0.62,specularIntensity:0.22});
 const SEA_COMMON=`
 uniform float uTime;uniform float uAmp;uniform float uStorm;uniform vec4 uW[4];uniform float uWs[4];
 uniform sampler2D uShore;uniform vec4 uShoreM;uniform vec3 uShal;uniform sampler2D uNoise;uniform vec3 uFoamC;
-varying vec3 vSeaW;varying float vSeaH;
+uniform vec3 uSunDir;uniform vec3 uSunCol;
+varying vec3 vSeaW;varying float vSeaH;float seaGlint;
 float seaShore(vec2 p){vec2 uv=(p-uShoreM.xy)/uShoreM.z;if(uv.x<0.0||uv.y<0.0||uv.x>1.0||uv.y>1.0)return 0.0;return texture2D(uShore,uv).r;}
 /* fine ripples: directional wavelets + tileable multi-octave noise slope */
 vec2 sRipple(vec2 p,float t){
@@ -7560,6 +7667,8 @@ for(int i=0;i<6;i++){float k=D[i].z;float ph=dot(D[i].xy,p)*k+t*(0.55+k*1.0)+flo
 vec2 q=p*0.0028+vec2(t*0.0032,-t*0.0022);float e=0.0045;
 float n0=texture2D(uNoise,q).g,nx=texture2D(uNoise,q+vec2(e,0.0)).g,nz=texture2D(uNoise,q+vec2(0.0,e)).g;
 g+=vec2(nx-n0,nz-n0)*36.0;
+vec2 q2=q*2.7+vec2(0.37,0.21);float f0=texture2D(uNoise,q2).b,fx=texture2D(uNoise,q2+vec2(e,0.0)).b,fz=texture2D(uNoise,q2+vec2(0.0,e)).b;
+g+=vec2(fx-f0,fz-f0)*19.0;
 return g;}
 `;
 seaMat.onBeforeCompile=function(sh){
@@ -7586,8 +7695,10 @@ float shr=seaShore(vSeaW.xz);
 /* broad slow variation so open water is never one flat tone */
 vec3 ns0=texture2D(uNoise,vSeaW.xz*0.00055+vec2(uTime*0.002,-uTime*0.0015)).rgb;
 vec3 ns1=texture2D(uNoise,vSeaW.xz*0.0014+ns0.rg*0.18+vec2(-uTime*0.003,uTime*0.0022)).rgb;
-diffuseColor.rgb*=0.82+0.38*ns1.r;
-diffuseColor.rgb*=0.93+0.14*ns1.g;
+diffuseColor.rgb*=0.78+0.44*ns1.r;
+diffuseColor.rgb*=0.90+0.20*ns1.g;
+/* crests take a touch of warm transmitted light while troughs stay deep */
+diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.18,1.05,0.92),smoothstep(0.1,1.5,vSeaH)*0.45);
 /* the shallows, following the real coast, plus gentle sunlight caustic shimmer */
 float shalMask=smoothstep(0.08,0.7,shr)*0.78;
 vec2 cauA=vSeaW.xz*0.011+vec2(uTime*0.018,-uTime*0.013);
@@ -7599,21 +7710,34 @@ diffuseColor.rgb=mix(diffuseColor.rgb,shalCol,shalMask);
 float band=smoothstep(0.55,0.76,shr)*(1.0-smoothstep(0.94,0.996,shr));
 float rip=0.5+0.5*sin(shr*42.0-uTime*1.3+ns1.g*5.0);
 float surf=band*smoothstep(0.42,0.94,rip);
-float collar=smoothstep(0.87,0.985,shr)*(0.65+0.35*ns1.b);
-/* whitecaps: subtle in calm seas, dramatic in storms */
+float collar=smoothstep(0.85,0.985,shr)*(0.60+0.40*ns1.b);
+/* whitecaps: lace-thin in calm seas, sprawling in storms, always broken up
+   by finer noise so they read as foam rather than flat white paint */
 float fh=0.0;
 for(int i=0;i<4;i++){fh+=uW[i].w*sin(dot(uW[i].xy,vSeaW.xz)*uW[i].z+uTime*uWs[i]);}
 float ht=clamp(fh/8.0+0.5,0.0,1.0);
-float brk=texture2D(uNoise,vSeaW.xz*0.0065+uTime*0.014).b*0.65+texture2D(uNoise,vSeaW.xz*0.016-uTime*0.009).b*0.35;
-float capAmt=mix(0.20,1.0,uStorm);
-float cap=capAmt*(1.0-smoothstep(0.08,0.4,shr))*smoothstep(0.68,0.91,ht)*smoothstep(0.48,0.76,brk)*(0.55+0.45*ns0.g);
-float seaFoam=clamp(max(max(surf*0.85,collar*0.82),cap*0.52),0.0,1.0);
+float capN=texture2D(uNoise,vSeaW.xz*0.010+vec2(uTime*0.008,-uTime*0.003)).b*0.62+texture2D(uNoise,vSeaW.xz*0.031+vec2(-uTime*0.014,uTime*0.011)).b*0.38;
+float capAmt=mix(0.04,0.72,uStorm);
+float cap=capAmt*(1.0-smoothstep(0.06,0.36,shr))*smoothstep(0.88,0.98,ht)*smoothstep(0.66,0.86,capN);
+cap*=smoothstep(0.48,0.84,texture2D(uNoise,vSeaW.xz*0.095+vec2(uTime*0.013,-uTime*0.009)).g);
+float streakN=texture2D(uNoise,vSeaW.xz*vec2(0.002,0.0075)+vec2(uTime*0.0026,0.0)).g;
+float streaks=smoothstep(0.76,0.92,streakN)*smoothstep(0.36,0.72,capN)*(1.0-smoothstep(0.22,0.52,shr))*mix(0.04,0.26,uStorm);
+float seaFoam=clamp(max(max(surf*0.88,collar*0.86),max(cap*0.55,streaks)),0.0,1.0);
+seaFoam*=0.62+0.38*texture2D(uNoise,vSeaW.xz*0.033+vec2(uTime*0.008,-uTime*0.006)).b;
 diffuseColor.rgb=mix(diffuseColor.rgb,uFoamC,seaFoam);`)
 .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
 {float fd=1.0-smoothstep(900.0,2600.0,length(vSeaW-cameraPosition));
 vec2 rg=sRipple(vSeaW.xz,uTime)*0.044*fd*(1.0+0.6*uStorm)*(1.0-0.68*smoothstep(0.2,0.8,seaShore(vSeaW.xz)));
-normal=normalize(normal+(viewMatrix*vec4(-rg.x,0.0,-rg.y,0.0)).xyz);}`)
-.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,0.85,seaFoam);');
+normal=normalize(normal+(viewMatrix*vec4(-rg.x,0.0,-rg.y,0.0)).xyz);
+/* sharp sun glitter on the ripple facets: tiny, bright, distance-faded */
+vec3 sunV=normalize((viewMatrix*vec4(uSunDir,0.0)).xyz);vec3 viewV=normalize(vViewPosition);
+float ndh=max(dot(normal,normalize(sunV+viewV)),0.0);
+float sparkle=pow(ndh,1100.0)+pow(ndh,160.0)*0.14;
+float sparkleMask=texture2D(uNoise,vSeaW.xz*0.028+uTime*vec2(0.012,0.007)).b*0.6+texture2D(uNoise,vSeaW.xz*0.061-uTime*0.01).g*0.4;
+float glintFade=1.0-smoothstep(1400.0,4200.0,length(vSeaW-cameraPosition));
+seaGlint=sparkle*smoothstep(0.56,0.90,sparkleMask)*(1.0-seaFoam)*glintFade;}`)
+.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,0.85,seaFoam);')
+.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=uSunCol*seaGlint*1.8;');
 };
 let seaSize=4000;
 function seaGeom(size){const g=new THREE.PlaneGeometry(size,size,SEA.seg,SEA.seg);g.rotateX(-Math.PI/2);return g;}
@@ -7625,12 +7749,12 @@ const step=seaSize/SEA.seg;
 /* centred ahead of the ship, where the camera sees most water */
 sea.position.set(Math.round(camTX/step)*step,0,Math.round((camTZ-camD*0.9)/step)*step);
 seaU.uTime.value=t;seaU.uAmp.value=waveAmp();seaU.uStorm.value=(weather&&weather.storm)?1:0;
-seaMat.roughness=(weather&&weather.storm)?0.36:0.22;}
+seaMat.roughness=(weather&&weather.storm)?0.28:0.17;}
 /* The shore map. Each coastline is filled solid, then stamped again at
    growing scale with a faint wash, so the value falls away from every
    beach in the island's own shape -- 1 on land, fading to 0 in open sea. */
 function paintShore(){
-const g=shoreCv.getContext('2d'),N=512;
+const g=shoreCv.getContext('2d'),N=1024;
 const half=WORLD_HALF+400;shoreM.set(-half,-half,half*2,0);
 g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='source-over';g.fillStyle='#000';g.fillRect(0,0,N,N);
 const k=N/(half*2);
@@ -7690,51 +7814,145 @@ float beach=smoothstep(-0.4,0.5,vLandW.y)*(1.0-smoothstep(2.6,4.2,vLandW.y));
 float rip=sin(vLandW.x*1.15+vLandW.z*0.85+lNoise(vLandW.xz*0.18)*3.0);
 diffuseColor.rgb*=1.0-wet*0.18+beach*rip*0.055;
 float grain=lNoise(vLandW.xz*0.22)*0.65+lNoise(vLandW.xz*0.65)*0.35;
-diffuseColor.rgb*=mix(1.0,0.91+0.18*grain,smoothstep(3.0,5.5,vLandW.y));
+float sandMask=1.0-smoothstep(3.4,4.2,vLandW.y);
+float speck=lNoise(vLandW.xz*2.3)*0.6+lNoise(vLandW.xz*5.1)*0.4;
+diffuseColor.rgb*=1.0+(speck-0.5)*0.18*sandMask;
+diffuseColor.rgb*=mix(1.0,0.84+0.30*grain,smoothstep(3.0,5.5,vLandW.y));
 float cliff=smoothstep(0.84,0.62,clamp(vLandN.y,0.0,1.0))*smoothstep(2.8,7.5,vLandW.y);
 float strata=0.5+0.5*sin(vLandW.y*1.7+lNoise(vLandW.xz*0.09)*3.5);
 vec3 cliffCol=mix(vec3(0.30,0.27,0.24),vec3(0.49,0.45,0.40),strata)*(0.85+0.3*grain);
-diffuseColor.rgb=mix(diffuseColor.rgb,cliffCol,cliff*0.72);`)
+diffuseColor.rgb=mix(diffuseColor.rgb,cliffCol,cliff*0.72);
+/* pull the vegetation out of neon territory and give grass a little depth */
+float veg=smoothstep(3.2,5.8,vLandW.y)*(1.0-cliff);
+float lum=dot(diffuseColor.rgb,vec3(0.2126,0.7152,0.0722));
+diffuseColor.rgb=mix(diffuseColor.rgb,vec3(lum)*vec3(0.94,1.0,0.93),veg*0.16);
+diffuseColor.rgb*=mix(0.93,1.06,lNoise(vLandW.xz*0.045+vec2(3.1,7.7)))*veg+ (1.0-veg);`)
 .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
 {float wetR=1.0-smoothstep(0.0,1.6,vLandW.y);
 float grR=lNoise(vLandW.xz*0.28);
-roughnessFactor=mix(0.84+0.14*grR,0.26,wetR);}`);};
+roughnessFactor=mix(0.84+0.14*grR,0.26,wetR);}`)
+/* fine bumpy relief on grass and sand, driven by the same world-space noise
+   that colours the ground, so slopes catch the light as the view moves */
+.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+{float me=0.42;float kh0=lNoise(vLandW.xz*0.55),khx=lNoise((vLandW.xz+vec2(me,0.0))*0.55),khz=lNoise((vLandW.xz+vec2(0.0,me))*0.55);
+float kk=0.32*mix(0.32,1.0,smoothstep(2.6,5.5,vLandW.y))*(1.0-smoothstep(0.9,0.7,vLandN.y));
+vec3 wn=normalize(vLandN+vec3((kh0-khx)*kk,0.0,(kh0-khz)*kk));
+normal=normalize((viewMatrix*vec4(wn,0.0)).xyz);}`);};
 const leafMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.8,side:THREE.DoubleSide,envMapIntensity:0.5});
 const propMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.9,envMapIntensity:0.5});
 const fortGunMat=new THREE.MeshStandardMaterial({vertexColors:true,metalness:0.5,roughness:0.45,envMapIntensity:0.8});
 const iceMat=new THREE.MeshStandardMaterial({color:'#cfeaf7',vertexColors:true,roughness:0.22,metalness:0.06,envMapIntensity:0.85});
-const lavaMat=new THREE.MeshBasicMaterial({color:'#ff681e'});
-const stoneTex=canvasTex(512,256,(g,w,h)=>{g.fillStyle='#8c8476';g.fillRect(0,0,w,h);
-const rows=12,rh=h/rows,bw=64;
+const lavaMat=new THREE.MeshBasicMaterial({color:new THREE.Color('#ff681e').multiplyScalar(2.2)});
+const stoneTex=canvasTex(1024,512,(g,w,h)=>{g.scale(2,2);w=512;h=256;
+/* deep mortar bed, then individually weathered ashlar blocks. Each block gets
+   a mottled body, a sunlit top edge, a dirty foot and the occasional chipped
+   corner. Lichen, soot streaks and hairline cracks finish the stonework. */
+g.fillStyle='#403a33';g.fillRect(0,0,w,h);
+const rows=10,rh=h/rows,bw=64;
+const cl=(v)=>Math.max(0,Math.min(255,Math.round(v)));
 for(let row=0;row<rows;row++){const y=row*rh,off=(row%2)*(bw/2);
-for(let x=-bw;x<w+bw;x+=bw){const s=0.84+pseudo(row*7.1+x*0.13)*0.26;
-const warm=pseudo(row*11.3+x*0.29)*12-6;
-g.fillStyle=`rgb(${Math.round(145*s+warm)},${Math.round(137*s+warm*0.4)},${Math.round(123*s-warm*0.5)})`;
-g.fillRect(x+off+1.5,y+1.5,bw-3,rh-3);
-g.fillStyle='rgba(255,248,235,0.08)';g.fillRect(x+off+2,y+2,bw-4,2);
-g.fillStyle='rgba(20,16,12,0.12)';g.fillRect(x+off+2,y+rh-3.5,bw-4,2);}}
-for(let i=0;i<400;i++){g.fillStyle=i%3?'rgba(32,28,22,0.08)':'rgba(220,212,196,0.07)';
-g.fillRect(pseudo(i*3.1)*w,pseudo(i*7.7)*h,2+pseudo(i)*4,1+pseudo(i*2)*2);}
-g.strokeStyle='rgba(38,32,26,0.52)';g.lineWidth=2;
+for(let x=-bw;x<w+bw;x+=bw){const s=0.82+pseudo(row*7.1+x*0.13)*0.32;
+const warm=pseudo(row*11.3+x*0.29)*18-9,grn=pseudo(row*5.7+x*0.41)*10-5;
+const base=`rgb(${cl(150*s+warm)},${cl(142*s+grn)},${cl(126*s-warm*0.45)})`;
+g.fillStyle=base;g.fillRect(x+off+1.5,y+1.5,bw-3,rh-3);
+for(let m=0;m<4;m++){const px=x+off+4+pseudo(row*3.1+x*0.7+m*4.1)*(bw-20),py=y+3+pseudo(row*5.3+x*0.2+m*2.3)*(rh-11);
+const light=m%2===0;
+g.fillStyle=light?'rgba(236,224,202,0.10)':'rgba(34,29,24,0.11)';
+g.fillRect(px,py,7+pseudo(row+x+m)*17,2+pseudo(row*2+x+m)*5);}
+g.fillStyle='rgba(255,246,228,0.15)';g.fillRect(x+off+2.5,y+2.5,bw-5,1.5);
+g.fillStyle='rgba(18,14,10,0.26)';g.fillRect(x+off+2.5,y+rh-4.2,bw-5,2.2);
+if(pseudo(row*17.3+x*0.4)>0.74){const cw=4+pseudo(row*2.3+x)*8;
+g.fillStyle='rgba(30,25,20,0.34)';g.fillRect(x+off+bw-2-cw,y+1.5,cw,3.2);g.fillRect(x+off+1.5,y+rh-5,3,3.5);}
+g.fillStyle='rgba(32,27,22,0.35)';g.fillRect(x+off+bw-2,y+1.5,1.6,rh-3);}}
+/* pitting, salt bloom and tiny lichen colonies */
+for(let i=0;i<1100;i++){const light=i%4===0;
+g.fillStyle=light?'rgba(236,228,212,0.09)':'rgba(26,22,18,0.12)';
+g.fillRect(pseudo(i*3.1)*w,pseudo(i*7.7)*h,1+pseudo(i)*3,1+pseudo(i*2)*2.2);}
+for(let i=0;i<22;i++){const px=pseudo(i*5.3+2)*w,py=pseudo(i*9.1+4)*h;
+g.fillStyle=i%3===0?'rgba(126,136,88,0.16)':'rgba(72,82,58,0.14)';
+for(let k=0;k<4;k++)g.fillRect(px+pseudo(i*2.1+k)*18,py+pseudo(i*4.3+k)*6,4+pseudo(i+k)*11,2+pseudo(i*3+k)*4);}
+/* rain-worn vertical soot streaks, drawn at both seams so the tile wraps */
+for(let i=0;i<14;i++){const sx=pseudo(i*7.3)*w,sy=pseudo(i*3.1)*h*0.5,sl=30+pseudo(i*1.7)*95;
+g.fillStyle='rgba(38,34,28,0.10)';for(const dx of [0,-w,w])g.fillRect(sx+dx,sy,2+pseudo(i*2.2)*3,sl);}
+/* hairline cracks, split at joints */
+g.strokeStyle='rgba(20,16,12,0.38)';g.lineWidth=1;
+for(let c=0;c<9;c++){let x=pseudo(c*4.1)*w,y=pseudo(c*6.3)*h;const pts=[[x,y]];
+for(let s=0;s<6;s++){x+=6+pseudo(c*7.1+s)*10;y+=(pseudo(c*3.7+s*2)-0.5)*8;pts.push([x,y]);}
+for(const dx of [0,-w,w]){g.beginPath();g.moveTo(pts[0][0]+dx,pts[0][1]);for(let q=1;q<pts.length;q++)g.lineTo(pts[q][0]+dx,pts[q][1]);g.stroke();}}
+g.strokeStyle='rgba(28,23,18,0.55)';g.lineWidth=2.4;
 for(let row=0;row<=rows;row++){g.beginPath();g.moveTo(0,row*rh);g.lineTo(w,row*rh);g.stroke();}
 },true);
-const stoneBumpTex=canvasTex(512,256,(g,w,h)=>{g.fillStyle='#c8c8c8';g.fillRect(0,0,w,h);
-const rows=12,rh=h/rows,bw=64;
+const stoneBumpTex=canvasTex(1024,512,(g,w,h)=>{g.scale(2,2);w=512;h=256;g.fillStyle='#666666';g.fillRect(0,0,w,h);
+const rows=10,rh=h/rows,bw=64;
 for(let row=0;row<rows;row++){const y=row*rh,off=(row%2)*(bw/2);
-for(let x=-bw;x<w+bw;x+=bw){const v=Math.round(175+pseudo(row*7.1+x*0.13)*55);
-g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(x+off+2,y+2,bw-4,rh-4);}}
+for(let x=-bw;x<w+bw;x+=bw){const v=Math.round(170+pseudo(row*7.1+x*0.13)*65);
+g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(x+off+2.5,y+2.5,bw-5,rh-5);
+g.fillStyle='rgba(255,255,255,0.28)';g.fillRect(x+off+3,y+3,bw-6,2);
+g.fillStyle='rgba(0,0,0,0.30)';g.fillRect(x+off+3,y+rh-5.5,bw-6,2.5);
+for(let pit=0;pit<5;pit++){g.fillStyle='rgba(40,40,40,0.35)';
+g.fillRect(x+off+5+pseudo(row*2.7+x*0.4+pit*3.1)*(bw-16),y+4+pseudo(row*4.1+x*0.2+pit*2.3)*(rh-12),1.5+pseudo(pit+row)*2,1.2+pseudo(pit*2+row)*1.5);}
+g.fillStyle='rgba(0,0,0,0.40)';g.fillRect(x+off+bw-3.5,y+2.5,1.5,rh-5);}}
 g.strokeStyle='#303030';g.lineWidth=3;
 for(let row=0;row<=rows;row++){g.beginPath();g.moveTo(0,row*rh);g.lineTo(w,row*rh);g.stroke();}
 },true);stoneBumpTex.colorSpace=THREE.NoColorSpace;
 const stoneMat=new THREE.MeshStandardMaterial({map:stoneTex,bumpMap:stoneBumpTex,bumpScale:0.35,roughness:0.9,envMapIntensity:0.42});
 const ruinMat=new THREE.MeshStandardMaterial({vertexColors:true,map:stoneTex,bumpMap:stoneBumpTex,bumpScale:0.4,roughness:0.98,envMapIntensity:0.3});
-const pierTex=canvasTex(256,128,(g,w,h)=>{g.fillStyle='#786248';g.fillRect(0,0,w,h);
-for(let x=0;x<w;x+=16){const s=0.84+pseudo(x*0.37)*0.24;
-g.fillStyle=`rgb(${Math.round(126*s)},${Math.round(102*s)},${Math.round(74*s)})`;g.fillRect(x+1,0,14,h);
-g.fillStyle='rgba(24,16,10,0.45)';g.fillRect(x,0,1.5,h);
-g.fillStyle='rgba(30,22,16,0.5)';g.fillRect(x+4,6,2,2);g.fillRect(x+11,6,2,2);g.fillRect(x+4,h-8,2,2);g.fillRect(x+11,h-8,2,2);}
-for(let y=0;y<h;y+=32){g.fillStyle='rgba(20,14,8,0.16)';g.fillRect(0,y,w,2);}},true);
-const pierMat=new THREE.MeshStandardMaterial({map:pierTex,roughness:0.88,envMapIntensity:0.4});
+/* Fort masonry is UV-mapped by extrusion, so the tiling is unpredictable.
+   A triplanar world-space course/joint overlay guarantees legible ashlar
+   blocks on every wall regardless of how the geometry was unwrapped. */
+function stoneDetailShader(sh){
+sh.vertexShader=sh.vertexShader
+.replace('#include <common>','#include <common>\nvarying vec3 vStoneW;varying vec3 vStoneN;')
+.replace('#include <begin_vertex>','#include <begin_vertex>\nvStoneW=(modelMatrix*vec4(transformed,1.0)).xyz;vStoneN=normalize(mat3(modelMatrix)*normal);');
+sh.fragmentShader=sh.fragmentShader
+.replace('#include <common>',`#include <common>
+varying vec3 vStoneW;varying vec3 vStoneN;float stoneJoint;
+float stoneHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}`)
+.replace('#include <color_fragment>',`#include <color_fragment>
+{vec2 suv=abs(vStoneN.y)>0.65?vStoneW.xz:(abs(vStoneN.x)>abs(vStoneN.z)?vStoneW.zy:vStoneW.xy);
+float course=suv.y*0.23,row=floor(course),fy=fract(course);
+float bx=suv.x*0.30+mod(row,2.0)*0.5,fx=fract(bx);
+float jy=1.0-smoothstep(0.025,0.075,min(fy,1.0-fy));
+float jx=1.0-smoothstep(0.02,0.055,min(fx,1.0-fx));
+stoneJoint=max(jx,jy);
+float bt=stoneHash(vec2(floor(bx),row));
+diffuseColor.rgb*=mix(0.90+bt*0.18,0.62,stoneJoint*0.65);
+diffuseColor.rgb*=0.95+0.10*stoneHash(floor(vec2(bx,fy*6.0))+row);}`)
+.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,1.0,stoneJoint);');}
+stoneMat.onBeforeCompile=stoneDetailShader;ruinMat.onBeforeCompile=stoneDetailShader;
+const pierTex=canvasTex(512,256,(g,w,h)=>{g.scale(2,2);w=256;h=128;g.fillStyle='#4a3624';g.fillRect(0,0,w,h);
+for(let x=0;x<w;x+=16){const s=0.82+pseudo(x*0.37)*0.30;
+const r=Math.round(126*s),gr=Math.round(102*s),bl=Math.round(74*s);
+g.fillStyle=`rgb(${r},${gr},${bl})`;g.fillRect(x+1.5,1,13,h-2);
+/* grain, knots and sun-bleached edges on every board */
+g.fillStyle='rgba(255,232,196,0.10)';g.fillRect(x+2,1,1,h-2);
+g.fillStyle='rgba(30,20,12,0.24)';g.fillRect(x+13.6,1,1.2,h-2);
+for(let k=0;k<7;k++){const gy=pseudo(x*0.7+k*3.1)*h,gl=10+pseudo(x*1.3+k*5.1)*28;
+g.fillStyle=k%2?'rgba(52,34,18,0.16)':'rgba(206,174,132,0.10)';
+g.fillRect(x+3+pseudo(x*2.9+k)*5,gy,1.2,gl);}
+if(pseudo(x*1.7)>0.58){const ky=14+pseudo(x*2.3)*h*0.66;
+g.fillStyle='rgba(38,24,12,0.38)';g.beginPath();g.ellipse(x+7,ky,2.2,3.4,0,0,TAU);g.fill();
+g.fillStyle='rgba(108,78,44,0.35)';g.beginPath();g.ellipse(x+7,ky,1,1.9,0,0,TAU);g.fill();}
+/* rusty iron nails at both ends, with a tiny highlight */
+for(const ny of [7,h-9])for(const nx of [x+4.5,x+11.5]){g.fillStyle='rgba(24,18,14,0.65)';g.fillRect(nx-1.2,ny-1.2,2.4,2.4);
+g.fillStyle='rgba(190,156,112,0.34)';g.fillRect(nx-0.7,ny-0.9,0.8,0.8);}}
+/* damp moss / seaweed creeping in from the outer edges of the walkway */
+{const wet=g.createLinearGradient(0,0,0,18);wet.addColorStop(0,'rgba(32,54,30,0.55)');wet.addColorStop(1,'rgba(32,54,30,0)');g.fillStyle=wet;g.fillRect(0,0,w,18);
+const wet2=g.createLinearGradient(0,h,0,h-15);wet2.addColorStop(0,'rgba(26,46,26,0.50)');wet2.addColorStop(1,'rgba(26,46,26,0)');g.fillStyle=wet2;g.fillRect(0,h-15,w,15);
+for(let i=0;i<90;i++){g.fillStyle=i%2?'rgba(84,112,52,0.22)':'rgba(30,48,26,0.35)';
+const ey=i%2?pseudo(i*3.3)*14: h-4-pseudo(i*3.3)*14;g.fillRect(pseudo(i*7.1)*w,ey,2+pseudo(i)*6,1.5+pseudo(i*1.7)*2.5);}}
+/* rope lashings tying the boards to the bearers */
+for(const ry of [30,82,104]){g.strokeStyle='rgba(36,25,14,0.55)';g.lineWidth=3;g.beginPath();g.moveTo(0,ry);g.lineTo(w,ry);g.stroke();
+g.strokeStyle='rgba(188,160,112,0.35)';g.lineWidth=1.1;g.beginPath();g.moveTo(0,ry-1);g.lineTo(w,ry-1);g.stroke();
+for(let rx=5;rx<w;rx+=9){g.fillStyle='rgba(28,19,11,0.35)';g.fillRect(rx,ry-2,1.6,4);}}
+},true);
+const pierBumpTex=canvasTex(256,128,(g,w,h)=>{g.fillStyle='#555555';g.fillRect(0,0,w,h);
+for(let x=0;x<w;x+=16){const v=Math.round(168+pseudo(x*0.37)*60);g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(x+1.5,1,13,h-2);
+for(let k=0;k<5;k++){g.fillStyle='rgba(30,30,30,0.28)';g.fillRect(x+3+pseudo(x*2.9+k)*6,pseudo(x*0.7+k*3.1)*h,1.3,10+pseudo(x*1.3+k*5.1)*26);}
+for(const ny of [7,h-9])for(const nx of [x+4.5,x+11.5]){g.fillStyle='rgba(230,230,230,0.5)';g.fillRect(nx-1.2,ny-1.2,2.4,2.4);}}
+for(const ry of [30,82,104]){g.fillStyle='rgba(235,235,235,0.35)';g.fillRect(0,ry-1.5,w,3);}
+},true);pierBumpTex.colorSpace=THREE.NoColorSpace;
+const pierMat=new THREE.MeshStandardMaterial({map:pierTex,bumpMap:pierBumpTex,bumpScale:0.28,roughness:0.82,envMapIntensity:0.45});
 function buildTerrain(isl,avoid){
 const B=currentBiome,snow=B.particle==='snow',ash=B.particle==='ember';
 const prof=(PROFILE[isl.type]||PROFILE.base).map(p=>[p[0],p[1]*(isl.type==='rocky'?1.4:(isl.type==='spit'?0.55:1))]);
@@ -7981,7 +8199,11 @@ const building=(i,len,wid,ht,wall,roof)=>{const a=lobe(i),cx=Math.cos(a)*fs*0.56
 parts.push({g:new THREE.BoxGeometry(len,ht,wid),m:place(cx,1.2+ht/2,cz,a),c:C(wall)});
 parts.push({g:new THREE.CylinderGeometry(wid*0.62,wid*0.62,len*1.04,3),m:place(cx,1.2+ht+wid*0.31,cz,a,1,1,1,-Math.PI/2,Math.PI/2),c:C(roof)});
 parts.push({g:new THREE.BoxGeometry(len*0.22,ht*0.65,0.4),m:place(cx-Math.sin(a)*wid*0.51,1.2+ht*0.34,cz-Math.cos(a)*wid*0.51,a),c:C('#2a1d14')});
-for(let w=0;w<3;w++){const u=(w-1)*len*0.3;for(const sd of [-1,1])parts.push({g:new THREE.BoxGeometry(len*0.1,ht*0.3,0.3),m:place(cx+Math.cos(a)*u+Math.sin(a)*sd*wid*0.51,1.2+ht*0.55,cz-Math.sin(a)*u+Math.cos(a)*sd*wid*0.51,a),c:C('#1e1a16')});}};
+for(let w=0;w<3;w++){const u=(w-1)*len*0.3;for(const sd of [-1,1])parts.push({g:new THREE.BoxGeometry(len*0.1,ht*0.3,0.3),m:place(cx+Math.cos(a)*u+Math.sin(a)*sd*wid*0.51,1.2+ht*0.55,cz-Math.sin(a)*u+Math.cos(a)*sd*wid*0.51,a),c:C('#1e1a16')});}
+/* a squat stone chimney with an iron cap breaks the long roof line */
+{const ca=lobe(i),chx=Math.cos(ca)*fs*0.56+Math.cos(ca)*len*0.3,chz=-Math.sin(ca)*fs*0.56-Math.sin(ca)*len*0.3;
+parts.push({g:new THREE.BoxGeometry(fs*0.035,fs*0.13,fs*0.035),m:place(chx,1.2+ht+wid*0.62+fs*0.045,chz,ca),c:C('#6c5c4c')});
+parts.push({g:new THREE.BoxGeometry(fs*0.05,fs*0.018,fs*0.05),m:place(chx,1.2+ht+wid*0.62+fs*0.112,chz,ca),c:C('#2a2622')});}};
 building(1,fs*0.24,fs*0.12,fs*0.1,'#c8bca4','#8a4a30');
 building(4,fs*0.24,fs*0.12,fs*0.1,'#c8bca4','#8a4a30');
 {const a=lobe(2),cx=Math.cos(a)*fs*0.56,cz=-Math.sin(a)*fs*0.56,L=fs*0.16,Wd=fs*0.1;
@@ -7996,6 +8218,13 @@ for(let b=0;b<4;b++){const ba=a+1.4+b*0.5;parts.push({g:new THREE.CylinderGeomet
 parts.push({g:new THREE.CylinderGeometry(fs*0.04,fs*0.045,fs*0.05,12,1,true),m:place(wx,1.2+fs*0.025,wz,0),c:C('#8a8274')});
 for(const sd of [-1,1])parts.push({g:new THREE.BoxGeometry(0.7,fs*0.08,0.7),m:place(wx+sd*fs*0.036,1.2+fs*0.06,wz,0),c:C('#5a3e24')});
 parts.push({g:new THREE.ConeGeometry(fs*0.065,fs*0.045,4),m:place(wx,1.2+fs*0.115,wz,Math.PI/4),c:C('#7a442a')});}
+/* gilded finial and weather-vane atop the keep flagpole */
+{const ty=keepH+fs*0.945;
+parts.push({g:new THREE.SphereGeometry(fs*0.032,8,6),m:place(0,ty+fs*0.03,0,0),c:C('#d9b45a')});
+parts.push({g:new THREE.BoxGeometry(fs*0.23,fs*0.016,fs*0.016),m:place(0,ty+fs*0.002,0,0),c:C('#d9b45a')});
+parts.push({g:new THREE.ConeGeometry(fs*0.03,fs*0.075,4),m:place(fs*0.14,ty+fs*0.002,0,0,1,1,1,0,-Math.PI/2),c:C('#d9b45a')});
+parts.push({g:new THREE.BoxGeometry(fs*0.1,fs*0.014,fs*0.014),m:place(-fs*0.05,ty-fs*0.025,fs*0.035,0,1,1,1,0,0.45),c:C('#d9b45a')});
+parts.push({g:new THREE.BoxGeometry(fs*0.016,fs*0.08,fs*0.016),m:place(0,ty-fs*0.02,0,0),c:C('#3a2e1e')});}
 const props=new THREE.Mesh(merge(parts),propMat);props.castShadow=true;props.receiveShadow=true;whole.add(props);
 /* the battery: ten guns on carriages, two to each bastion, that train on the enemy and recoil when they fire */
 const carG=merge([{g:new THREE.BoxGeometry(fs*0.15,fs*0.05,fs*0.1),m:place(-fs*0.02,fs*0.035,0,0),c:C('#5a3d24')},
@@ -8015,7 +8244,7 @@ const bar=new THREE.Mesh(barG,fortGunMat);bar.position.y=fs*0.075;bar.castShadow
 guns.push({grp,bar,base,fireT:-9,flashed:true});}}
 /* the path the garrison walks, just inside the parapet */
 const walk=starEdge(fs,0.86,fs*0.07).map(e=>[e[0],wallH+1.2,-e[1]]);
-const flag=new THREE.Mesh(new THREE.PlaneGeometry(fs*0.55,fs*0.33,6,1),new THREE.MeshStandardMaterial({color:TEAM_COL[team],side:THREE.DoubleSide,roughness:0.8}));
+const flag=new THREE.Mesh(new THREE.PlaneGeometry(fs*0.55,fs*0.33,6,1),new THREE.MeshStandardMaterial({map:flagTex,bumpMap:flagBumpTex,bumpScale:0.18,color:TEAM_COL[team],side:THREE.DoubleSide,roughness:0.76,envMapIntensity:0.55}));
 flag.geometry.translate(fs*0.275,0,0);flag.position.set(0,keepH+fs*0.8,0);flag.castShadow=true;whole.add(flag);
 /* the ruin: broken wall stubs, rubble, the keep snapped off */
 const rp=[];
@@ -8033,10 +8262,17 @@ ruin.visible=false;
 grp.userData={whole,ruin,flag,walls,ember,fs,keepH,wallH,guns,walk,state:'whole',smokeT:0};
 return grp;}
 /* buoys ringing an anchorage (and the water a blockade must hold) */
-const buoyGeo=(function(){const p=[];p.push({g:new THREE.CylinderGeometry(2.2,2.8,4,8),m:place(0,1,0,0),c:C('#ffffff')});
-p.push({g:new THREE.ConeGeometry(2.2,4.5,8),m:place(0,5.2,0,0),c:C('#ffffff')});
-p.push({g:new THREE.CylinderGeometry(2.9,2.9,0.8,8),m:place(0,2.2,0,0),c:C('#222222')});return merge(p);})();
-function buoyRing(radius,count,color){const mat=new THREE.MeshStandardMaterial({vertexColors:true,color:color,roughness:0.6,envMapIntensity:0.6});
+const buoyGeo=(function(){const p=[];p.push({g:new THREE.CylinderGeometry(2.2,2.8,4,10),m:place(0,1,0,0),c:C('#ffffff')});
+p.push({g:new THREE.ConeGeometry(2.35,4.5,10),m:place(0,5.2,0,0),c:C('#f0e6d2')});
+p.push({g:new THREE.CylinderGeometry(2.92,2.92,0.8,10),m:place(0,2.2,0,0),c:C('#222222')});
+p.push({g:new THREE.CylinderGeometry(2.3,2.3,0.32,10),m:place(0,4.25,0,0),c:C('#2a2620')});
+p.push({g:new THREE.CylinderGeometry(0.18,0.25,4.3,6),m:place(0,9.35,0,0),c:C('#33261a')});
+p.push({g:new THREE.BoxGeometry(2.0,0.16,0.16),m:place(0,10.15,0,0),c:C('#33261a')});
+p.push({g:new THREE.CylinderGeometry(0.8,0.95,0.95,8),m:place(0,11.5,0,0),c:C('#fff1bd')});
+p.push({g:new THREE.ConeGeometry(0.98,0.7,8),m:place(0,12.32,0,0),c:C('#2a2218')});
+p.push({g:new THREE.BoxGeometry(0.1,0.1,1.05),m:place(0,11.5,1.0,0),c:C('#33261a')});
+return merge(p);})();
+function buoyRing(radius,count,color){const mat=new THREE.MeshStandardMaterial({vertexColors:true,color:color,roughness:0.5,envMapIntensity:0.75});
 const m=new THREE.InstancedMesh(buoyGeo,mat,count);m.castShadow=true;m.frustumCulled=false;m.userData={radius,count};return m;}
 function setBuoys(m,cx,cz,t){const d=new THREE.Object3D();const R=m.userData.radius,n=m.userData.count;
 for(let i=0;i<n;i++){const a=i/n*TAU,x=cx+Math.cos(a)*R,z=cz+Math.sin(a)*R;
@@ -8267,7 +8503,8 @@ g.setIndex(WI);g.computeVertexNormals();return g;}
 const hullTexCache=new Map();
 function hullTex(hull,band,ports,tiers){
 const key=hull+band+ports+tiers;let t=hullTexCache.get(key);if(t)return t;
-t=canvasTex(1024,256,(g,w,h)=>{
+ t=canvasTex(2048,512,(g,w,h)=>{
+ g.scale(2,2);w=1024;h=256;
 const Y=hh=>Math.round((1-(hh+8)/26)*h);
 const fillBand=(h0,h1,col)=>{g.fillStyle=col;g.fillRect(0,Y(h1),w,Y(h0)-Y(h1));};
 /* copper-sheathed bottom with staggered riveted plates + waterline grime */
@@ -8276,7 +8513,10 @@ fillBand(-8,-0.2,'#4b3424');
 for(let row=0;yTop+row*ph<yBot;row++){const py=yTop+row*ph,off=(row%2)*(pw/2);
 for(let x=-pw;x<w+pw;x+=pw){const s=0.86+pseudo(row*5.3+x*0.17)*0.26;
 g.fillStyle=`rgba(${Math.round(92*s)},${Math.round(68*s)},${Math.round(48*s)},0.55)`;g.fillRect(x+off+1,py+1,pw-2,ph-2);
-g.fillStyle='rgba(82,118,98,0.16)';if((row+Math.floor(x/pw))%3===0)g.fillRect(x+off+2,py+2,pw-4,ph-4);}}}
+g.fillStyle='rgba(82,118,98,0.16)';if((row+Math.floor(x/pw))%3===0)g.fillRect(x+off+2,py+2,pw-4,ph-4);
+/* copper nail heads and verdigris blooms clinging to the plate seams */
+g.fillStyle='rgba(222,176,120,0.22)';for(const [rx,ry] of [[x+off+4,py+3],[x+off+pw-4,py+3],[x+off+4,py+ph-4],[x+off+pw-4,py+ph-4]])g.fillRect(rx,ry,1.4,1.4);
+if((row*3+Math.floor(x/pw))%5===0){g.fillStyle='rgba(94,140,112,0.22)';g.fillRect(x+off+3,py+ph-5,pw-6,3);}}}}
 {const gr=g.createLinearGradient(0,Y(1.6),0,Y(-1.0));gr.addColorStop(0,'rgba(22,34,20,0)');gr.addColorStop(0.55,'rgba(20,32,18,0.42)');gr.addColorStop(1,'rgba(18,24,14,0.12)');g.fillStyle=gr;g.fillRect(0,Y(1.6),w,Y(-1.0)-Y(1.6));}
 fillBand(-0.2,0.6,'#e8e1ce');fillBand(0.6,18,hull);
 /* individual oak planks, wood grain & staggered butt joints */
@@ -8286,73 +8526,190 @@ g.fillStyle=strake%2?'rgba(255,245,220,0.045)':'rgba(0,0,0,0.055)';g.fillRect(0,
 g.fillStyle='rgba(0,0,0,0.20)';g.fillRect(0,y1-1,w,1);
 for(let b=0;b<10;b++){const bx=((b+0.5*(strake%3))/10)*w;g.fillStyle='rgba(0,0,0,0.22)';g.fillRect(bx,y0,1,sh);
 g.fillStyle='rgba(0,0,0,0.28)';g.fillRect(bx+3,y0+sh*0.3,1.5,1.5);g.fillRect(bx+3,y0+sh*0.7,1.5,1.5);}}
+/* long wood-grain fibres, sun-bleached scratches and tar runs break up the
+   flat paint and catch the low light as the ship rolls */
+for(let i=0;i<760;i++){
+const gx=pseudo(i*2.37)*w,gy=Y(0.8+pseudo(i*5.11)*17),gl=18+pseudo(i*7.7)*120;
+g.fillStyle=i%4===0?'rgba(255,232,192,0.09)':(i%3===0?'rgba(20,12,6,0.12)':'rgba(84,52,26,0.075)');
+g.fillRect(gx-(gx+gl>w?w:0),gy,gl,1+pseudo(i*1.3));}
+/* chipped paint showing pale undercoat and raw timber beneath, each chip a
+   cluster of ragged little flecks rather than a clean rectangle */
+for(let i=0;i<130;i++){const cx=pseudo(i*3.7+1)*w,cy=Y(1.2+pseudo(i*6.3)*16.3),cw=2+pseudo(i*2.1)*7,ch=1+pseudo(i*4.7)*3.5;
+const under=i%3===0?'rgba(206,188,152,0.32)':'rgba(118,80,44,0.34)';
+g.fillStyle=under;g.fillRect(cx,cy,cw,ch);g.fillRect(cx+cw*0.55,cy-ch*0.8,cw*0.4,ch*0.7);
+g.fillStyle='rgba(20,12,6,0.25)';g.fillRect(cx+1,cy+ch,cw*0.8,1);}
+{const salt=g.createLinearGradient(0,Y(1.55),0,Y(0.35));salt.addColorStop(0,'rgba(255,248,232,0)');salt.addColorStop(0.65,'rgba(255,248,232,0.16)');salt.addColorStop(1,'rgba(255,248,232,0.04)');g.fillStyle=salt;g.fillRect(0,Y(1.55),w,Y(0.35)-Y(1.55));}
 /* beveled wales and colored gunport bands */
 fillBand(3.3,4.7,'#16100b');g.fillStyle='rgba(255,235,200,0.08)';g.fillRect(0,Y(4.7),w,2);
+g.fillStyle='rgba(0,0,0,0.32)';g.fillRect(0,Y(3.3)-2,w,2);g.fillStyle='rgba(255,238,205,0.06)';g.fillRect(0,Y(4.35),w,1);
 fillBand(4.7,6.9,band);
 const port=(hh0,hh1,n)=>{for(let i=0;i<n;i++){const u=0.2+0.6*(i+0.5)/n,px=u*w,py=Y(hh1),ph=Y(hh0)-py;
 g.fillStyle='#2a1a10';g.fillRect(px-13,py-2,26,ph+4);
 g.fillStyle='#6e1f18';g.fillRect(px-11,py,22,ph);
 g.fillStyle='#0e0906';g.fillRect(px-8,py+2,16,ph-2);
-g.fillStyle='#1c130d';g.fillRect(px-11,py-4,22,4);}};
+g.fillStyle='#1c130d';g.fillRect(px-11,py-4,22,4);
+g.fillStyle='rgba(255,214,150,0.35)';g.fillRect(px-11,py-4,22,1);
+g.fillStyle='rgba(203,158,74,0.55)';g.fillRect(px-13,py-2,1.6,ph+4);g.fillRect(px+11.5,py-2,1.6,ph+4);
+g.fillStyle='rgba(22,15,10,0.7)';g.fillRect(px-2,py+1,1.4,ph-2);g.fillRect(px+1,py+1,1.4,ph-2);}};
 port(5.2,6.5,ports);
 if(tiers>1){fillBand(8.3,9.9,band);port(8.6,9.7,Math.round(ports*0.85));}
 fillBand(10.6,11.2,'#18120d');fillBand(15.4,16.2,'#18120d');
 /* ornate transom frame & multi-pane stern gallery windows */
 g.fillStyle='#9e7b30';g.fillRect(0,Y(16.2),18,Y(10.8)-Y(16.2));
 g.fillStyle='#2b1b10';g.fillRect(1,Y(15.9),15,Y(11.1)-Y(15.9));
+g.fillStyle='rgba(255,222,150,0.45)';g.fillRect(0,Y(16.2),18,1.4);g.fillRect(17,Y(16.2),1.4,Y(10.8)-Y(16.2));
 for(let i=0;i<3;i++){const wy=Y(12.2+i*1.35);g.fillStyle='#1a1109';g.fillRect(2,wy-1,11,9);g.fillStyle='#f2cf72';g.fillRect(3,wy,9,7);
-g.fillStyle='#2a1a0e';g.fillRect(7,wy,1,7);g.fillRect(3,wy+3,9,1);}});
+g.fillStyle='#2a1a0e';g.fillRect(7,wy,1,7);g.fillRect(3,wy+3,9,1);}
+/* a gilded scroll line and little star motif under the stern gallery */
+g.strokeStyle='rgba(212,168,80,0.55)';g.lineWidth=1.2;
+for(const sy of [Y(10.25),Y(9.85)]){g.beginPath();for(let x=6;x<=30;x+=2)g.lineTo(x,sy+Math.sin(x*0.55)*1.6);g.stroke();}
+g.fillStyle='rgba(240,204,112,0.65)';g.beginPath();g.arc(36,Y(10.05),2.2,0,TAU);g.fill();});
 hullTexCache.set(key,t);return t;}
-const hullBumpTex=canvasTex(512,128,(g,w,h)=>{
+const hullBumpTex=canvasTex(1024,256,(g,w,h)=>{
+ g.scale(2,2);w=512;h=128;
 const Y=hh=>Math.round((1-(hh+8)/26)*h);
-g.fillStyle='#969696';g.fillRect(0,0,w,h);
-for(let hh=0.6;hh<18;hh+=0.95){const y=Y(hh);g.fillStyle='#3a3a3a';g.fillRect(0,y-1,w,1.5);
-for(let b=0;b<10;b++){const bx=((b+0.5*(Math.round(hh)%3))/10)*w;g.fillRect(bx,Y(hh+0.95),1,y-Y(hh+0.95));}}
-const yTop=Y(-0.2),yBot=Y(-8),pw=12,ph=5;
+g.fillStyle='#8e8e8e';g.fillRect(0,0,w,h);
+/* copper plates: beveled little tiles with dark seams and bright rivet dimples */
+{const yTop=Y(-0.2),yBot=Y(-8),pw=12,ph=5;
 for(let row=0;yTop+row*ph<yBot;row++){const py=yTop+row*ph,off=(row%2)*(pw/2);
-for(let x=-pw;x<w+pw;x+=pw){g.fillStyle='#555555';g.strokeRect?g.strokeRect(x+off,py,pw,ph):null;}}
-g.fillStyle='#d8d8d8';g.fillRect(0,Y(4.7),w,Y(3.3)-Y(4.7));g.fillRect(0,Y(11.2),w,Y(10.6)-Y(11.2));});
+for(let x=-pw;x<w+pw;x+=pw){const v=Math.round(118+pseudo(row*4.1+x*0.2)*34);
+g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(x+off+1,py+1,pw-2,ph-2);
+g.fillStyle='rgba(40,40,40,0.55)';g.strokeStyle='rgba(40,40,40,0.55)';g.lineWidth=1;g.strokeRect(x+off+0.5,py+0.5,pw-1,ph-1);
+g.fillStyle='rgba(240,240,240,0.42)';g.fillRect(x+off+2,py+2,1.6,1.6);g.fillRect(x+off+pw-4,py+2,1.6,1.6);
+g.fillRect(x+off+2,py+ph-4,1.6,1.6);g.fillRect(x+off+pw-4,py+ph-4,1.6,1.6);}}}
+/* hull planking: shallow grooves between strakes, butt joints, grain runs */
+for(let hh=0.6;hh<18;hh+=0.95){const y=Y(hh);g.fillStyle='rgba(48,48,48,0.75)';g.fillRect(0,y-1,w,1.5);
+for(let b=0;b<10;b++){const bx=((b+0.5*(Math.round(hh)%3))/10)*w;g.fillRect(bx,Y(hh+0.95),1,y-Y(hh+0.95));}}
+for(let i=0;i<260;i++){g.fillStyle=i%3===0?'rgba(220,220,220,0.12)':'rgba(60,60,60,0.16)';
+g.fillRect(pseudo(i*2.1)*w,Y(0.8+pseudo(i*4.3)*17),6+pseudo(i*3.3)*34,1);}
+/* raised wales, bands and cap rails */
+g.fillStyle='#d6d6d6';g.fillRect(0,Y(4.7),w,Y(3.3)-Y(4.7));g.fillRect(0,Y(11.2),w,Y(10.6)-Y(11.2));
+g.fillStyle='rgba(30,30,30,0.55)';g.fillRect(0,Y(3.3),w,1.5);g.fillRect(0,Y(10.6),w,1.5);
+g.fillStyle='rgba(255,255,255,0.32)';g.fillRect(0,Y(4.7),w,1.2);g.fillRect(0,Y(11.2),w,1.2);});
 hullBumpTex.colorSpace=THREE.NoColorSpace;
-const hullRoughTex=canvasTex(512,128,(g,w,h)=>{
+const hullRoughTex=canvasTex(1024,256,(g,w,h)=>{
+ g.scale(2,2);w=512;h=128;
 const Y=hh=>Math.round((1-(hh+8)/26)*h);
-g.fillStyle='#999999';g.fillRect(0,0,w,h);
-g.fillStyle='#4a4a4a';g.fillRect(0,Y(0.8),w,h-Y(0.8));
-g.fillStyle='#e0e0e0';for(let hh=0.6;hh<18;hh+=0.95)g.fillRect(0,Y(hh)-1,w,1);});
+g.fillStyle='#b6b6b6';g.fillRect(0,0,w,h);
+/* copper sheathing is the glossiest surface, with per-plate mottling */
+{const yTop=Y(-0.2),yBot=Y(-8),pw=12,ph=5;
+for(let row=0;yTop+row*ph<yBot;row++){const py=yTop+row*ph,off=(row%2)*(pw/2);
+for(let x=-pw;x<w+pw;x+=pw){const v=Math.round(76+pseudo(row*2.9+x*0.13)*36);
+g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(x+off+1,py+1,pw-2,ph-2);}}}
+/* wet, streaky hull just above the waterline (lower roughness), salt-dried
+   wood further up, and smooth dark wales/bands */
+{const wet=g.createLinearGradient(0,Y(2.0),0,Y(0.4));wet.addColorStop(0,'rgba(90,90,90,0)');wet.addColorStop(0.7,'rgba(90,90,90,0.55)');wet.addColorStop(1,'rgba(80,80,80,0.35)');
+g.fillStyle=wet;g.fillRect(0,Y(2.0),w,Y(0.4)-Y(2.0));}
+for(let i=0;i<180;i++){const x=pseudo(i*3.3)*w,hh=1+pseudo(i*7.1)*16.5;
+g.fillStyle=i%3===0?'rgba(70,70,70,0.22)':'rgba(215,215,215,0.18)';
+g.fillRect(x,Y(hh),1+pseudo(i*2.1)*4,2+pseudo(i*4.1)*14);}
+for(let hh=0.6;hh<18;hh+=0.95)g.fillStyle='rgba(215,215,215,0.55)',g.fillRect(0,Y(hh)-1,w,1);
+g.fillStyle='#8a8a8a';g.fillRect(0,Y(4.7),w,Y(3.3)-Y(4.7));g.fillRect(0,Y(11.2),w,Y(10.6)-Y(11.2));
+g.fillStyle='#d0d0d0';g.fillRect(0,Y(15.4),w,Y(10.6)-Y(15.4));});
 hullRoughTex.colorSpace=THREE.NoColorSpace;
-const deckTex=canvasTex(256,256,(g,w,h)=>{g.fillStyle='#a67848';g.fillRect(0,0,w,h);
+const deckTex=canvasTex(512,512,(g,w,h)=>{g.scale(2,2);w=256;h=256;g.fillStyle='#5a3d20';g.fillRect(0,0,w,h);
 const ph=16;
-for(let row=0;row*ph<h;row++){const y=row*ph,s=0.9+pseudo(row*3.7)*0.18;
-g.fillStyle=`rgb(${Math.round(166*s)},${Math.round(120*s)},${Math.round(72*s)})`;g.fillRect(0,y+1,w,ph-2);
-for(let k=0;k<8;k++){g.fillStyle='rgba(70,42,18,0.08)';g.fillRect(0,y+2+k*1.6,w,1);}
-g.fillStyle='rgba(24,14,6,0.48)';g.fillRect(0,y,w,1.5);
-const bx=((row*0.37)%1)*w;g.fillStyle='rgba(28,16,8,0.45)';g.fillRect(bx,y+1,1.5,ph-2);
-g.fillStyle='rgba(28,16,8,0.55)';g.fillRect(bx+4,y+4,2,2);g.fillRect(bx+4,y+ph-6,2,2);}},true);
-const deckBumpTex=canvasTex(256,256,(g,w,h)=>{g.fillStyle='#c4c4c4';g.fillRect(0,0,w,h);
-for(let y=0;y<h;y+=16){g.fillStyle='#303030';g.fillRect(0,y,w,2);}},true);
+for(let row=0;row*ph<h;row++){const y=row*ph,s=0.86+pseudo(row*3.7)*0.26;
+const r=Math.round(166*s),gr=Math.round(120*s),bl=Math.round(72*s);
+g.fillStyle=`rgb(${r},${gr},${bl})`;g.fillRect(0,y+1.2,w,ph-2.4);
+/* sun-bleached, salt-scoured plank edges and long grain runs */
+g.fillStyle='rgba(255,230,188,0.11)';g.fillRect(0,y+1.4,w,1.2);
+g.fillStyle='rgba(28,16,8,0.28)';g.fillRect(0,y+ph-2.4,w,1.6);
+for(let k=0;k<11;k++){const gy=y+2.4+pseudo(row*2.3+k*3.1)*11.3,gl=22+pseudo(row*1.7+k*5.3)*95;
+g.fillStyle=k%3===0?'rgba(255,232,190,0.08)':'rgba(64,38,16,0.10)';
+g.fillRect(pseudo(row*4.1+k*7.3)*w,gy,gl,0.9);}
+g.fillStyle='rgba(24,14,6,0.55)';g.fillRect(0,y+0.2,w,1.2);
+const bx=((row*0.37)%1)*w;g.fillStyle='rgba(25,14,7,0.55)';g.fillRect(bx,y+1.2,1.5,ph-2.4);
+/* four treenails at each butt joint, each with a darker iron centre */
+for(const ny of [y+4.2,y+ph-5.4])for(const nx of [bx+4,bx+8.5,w*0.5+((row*0.23)%1)*w*0.4]){
+g.fillStyle='rgba(26,15,8,0.58)';g.fillRect(nx-1.4,ny-1.4,2.8,2.8);
+g.fillStyle='rgba(228,204,164,0.35)';g.fillRect(nx-0.8,ny-0.9,1,1);}
+if(pseudo(row*9.3)>0.62){const kx=20+pseudo(row*5.1)*w*0.75,ky=y+5+pseudo(row*2.7)*5;
+g.fillStyle='rgba(54,32,14,0.35)';g.beginPath();g.ellipse(kx,ky,3,1.8,0,0,TAU);g.fill();
+g.fillStyle='rgba(142,100,58,0.3)';g.beginPath();g.ellipse(kx,ky,1.3,0.8,0,0,TAU);g.fill();}}
+/* scattered salt bloom, tar drops, damp patches */
+for(let i=0;i<180;i++){const px=pseudo(i*7.3)*w,py=pseudo(i*3.1)*h;g.fillStyle=i%3===0?'rgba(240,228,204,0.08)':'rgba(30,18,9,0.10)';
+g.fillRect(px,py,2+pseudo(i*2.1)*10,1+pseudo(i*4.3)*3);}
+{const wet=g.createRadialGradient(w*0.18,h*0.82,2,w*0.18,h*0.82,w*0.3);wet.addColorStop(0,'rgba(24,22,18,0.22)');wet.addColorStop(1,'rgba(24,22,18,0)');g.fillStyle=wet;g.fillRect(0,0,w,h);}
+},true);
+const deckBumpTex=canvasTex(512,512,(g,w,h)=>{g.scale(2,2);w=256;h=256;g.fillStyle='#505050';g.fillRect(0,0,w,h);
+for(let y=0;y<h;y+=16){const v=Math.round(176+pseudo(y*0.37)*58);g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(0,y+1.5,w,13.5);
+g.fillStyle='rgba(255,255,255,0.28)';g.fillRect(0,y+2,w,1.2);
+g.fillStyle='rgba(0,0,0,0.32)';g.fillRect(0,y+16,w,2.2);
+for(let k=0;k<8;k++){g.fillStyle='rgba(40,40,40,0.28)';g.fillRect(pseudo(y*0.7+k*3.1)*w,y+3+pseudo(y*0.3+k*5.3)*11,18+pseudo(k+y)*70,1);}
+for(const nx of [6,w*0.43,w*0.81])for(const ny of [y+4,y+12]){g.fillStyle='rgba(30,30,30,0.55)';g.fillRect(nx,ny,2,2);}}
+},true);
 deckBumpTex.colorSpace=THREE.NoColorSpace;
-const deckMat=new THREE.MeshStandardMaterial({map:deckTex,bumpMap:deckBumpTex,bumpScale:0.22,roughness:0.86,envMapIntensity:0.42,side:THREE.DoubleSide});
-const sailTex=canvasTex(256,256,(g,w,h)=>{g.fillStyle='#fff';g.fillRect(0,0,w,h);
-g.strokeStyle='rgba(120,100,70,0.09)';g.lineWidth=1;
-for(let i=0;i<w;i+=4){g.beginPath();g.moveTo(i,0);g.lineTo(i,h);g.stroke();g.beginPath();g.moveTo(0,i);g.lineTo(w,i);g.stroke();}
-g.strokeStyle='rgba(110,90,60,0.26)';g.lineWidth=1.5;for(let x=16;x<w;x+=32){g.beginPath();g.moveTo(x,0);g.lineTo(x,h);g.stroke();}
-g.strokeStyle='rgba(110,90,60,0.34)';for(const y of [58,118]){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke();
-for(let x=16;x<w;x+=32){g.fillStyle='rgba(95,75,45,0.42)';g.fillRect(x-1,y-4,2,9);}}
-g.strokeStyle='rgba(100,80,50,0.38)';g.lineWidth=4;g.strokeRect(2,2,w-4,h-4);
-const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(90,70,40,0.16)');g.fillStyle=gr;g.fillRect(0,0,w,h);});
-const sailBumpTex=canvasTex(256,256,(g,w,h)=>{g.fillStyle='#b8b8b8';g.fillRect(0,0,w,h);
-g.strokeStyle='#787878';g.lineWidth=1.5;for(let x=16;x<w;x+=32){g.beginPath();g.moveTo(x,0);g.lineTo(x,h);g.stroke();}
-for(const y of [58,118]){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke();}});
+const deckMat=new THREE.MeshStandardMaterial({map:deckTex,bumpMap:deckBumpTex,bumpScale:0.30,roughness:0.78,envMapIntensity:0.55,side:THREE.DoubleSide});
+const sailTex=canvasTex(512,512,(g,w,h)=>{g.scale(2,2);w=256;h=256;g.fillStyle='#f9f5ec';g.fillRect(0,0,w,h);
+/* tight canvas weave: fine warp and weft threads with subtle slubs */
+for(let i=0;i<w;i+=2.2){g.fillStyle=i%4<2?'rgba(120,100,70,0.05)':'rgba(255,255,255,0.04)';g.fillRect(i,0,1,h);}
+for(let i=0;i<h;i+=2.6){g.fillStyle=i%5<2?'rgba(120,100,70,0.04)':'rgba(255,255,255,0.035)';g.fillRect(0,i,w,1);}
+for(let i=0;i<60;i++){g.fillStyle='rgba(120,98,64,0.06)';g.fillRect(pseudo(i*2.3)*w,pseudo(i*4.7)*h,25+pseudo(i)*70,0.8);}
+/* cloth seams with twin rows of stitching and eyes at the reef bands */
+for(const x of [2,86,170,254]){g.fillStyle='rgba(120,98,66,0.30)';g.fillRect(x-1.5,0,3,h);
+g.fillStyle='rgba(255,252,242,0.18)';g.fillRect(x+1.5,0,1,h);
+for(let y=4;y<h;y+=5){g.fillStyle='rgba(88,68,42,0.35)';g.fillRect(x-3,y,6,1);}}
+for(const y of [58,118]){g.fillStyle='rgba(114,92,60,0.34)';g.fillRect(0,y-2,w,4);
+g.fillStyle='rgba(255,252,242,0.16)';g.fillRect(0,y+2,w,1);
+for(let x=5;x<w;x+=9){g.fillStyle='rgba(86,66,38,0.45)';g.fillRect(x,y-3,2.5,7);}
+for(let x=16;x<w;x+=32){g.fillStyle='rgba(72,54,30,0.55)';g.fillRect(x-1.5,y-4.5,3,10);}}
+/* hand-sewn repair patches of slightly different canvas */
+for(const [px,py,pw,ph,tone] of [[34,154,34,22,'214,200,172'],[176,198,30,20,'196,182,152'],[92,32,26,18,'224,212,188']]){
+g.fillStyle=`rgba(${tone},0.40)`;g.fillRect(px,py,pw,ph);
+g.strokeStyle='rgba(92,72,46,0.42)';g.lineWidth=1;g.setLineDash([2,2]);g.strokeRect(px+1.5,py+1.5,pw-3,ph-3);g.setLineDash([]);
+for(let sx=px+4;sx<px+pw-3;sx+=5){g.fillStyle='rgba(80,60,36,0.28)';g.fillRect(sx,py+2,1,ph-4);}}
+/* bolt-rope border */
+g.strokeStyle='rgba(102,82,54,0.50)';g.lineWidth=4;g.strokeRect(2,2,w-4,h-4);
+g.strokeStyle='rgba(255,250,236,0.20)';g.lineWidth=1;g.strokeRect(4.5,4.5,w-9,h-9);
+/* water stains, sun-faded patches and salt tide marks near the foot */
+for(let i=0;i<58;i++){const sx=pseudo(i*7.1)*w,sy=120+pseudo(i*3.7)*h*0.48,cw=8+pseudo(i)*36,ch=4+pseudo(i*2.9)*14;
+g.fillStyle=i%3===0?'rgba(132,106,68,0.055)':'rgba(168,144,106,0.045)';g.fillRect(sx,sy,cw,ch);}
+{const damp=g.createLinearGradient(0,h*0.55,0,h);damp.addColorStop(0,'rgba(90,70,40,0)');damp.addColorStop(1,'rgba(90,70,40,0.20)');g.fillStyle=damp;g.fillRect(0,h*0.55,w,h*0.45);}
+{const sun=g.createLinearGradient(0,0,0,h*0.5);sun.addColorStop(0,'rgba(255,255,255,0.10)');sun.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=sun;g.fillRect(0,0,w,h*0.5);}
+});
+const sailBumpTex=canvasTex(512,512,(g,w,h)=>{g.scale(2,2);w=256;h=256;g.fillStyle='#b2b2b2';g.fillRect(0,0,w,h);
+for(let i=0;i<w;i+=2.2){g.fillStyle=i%4<2?'rgba(0,0,0,0.10)':'rgba(255,255,255,0.08)';g.fillRect(i,0,1,h);}
+for(let i=0;i<h;i+=2.6){g.fillStyle=i%5<2?'rgba(0,0,0,0.08)':'rgba(255,255,255,0.07)';g.fillRect(0,i,w,1);}
+for(const x of [2,86,170,254]){g.fillStyle='rgba(60,60,60,0.35)';g.fillRect(x-1.5,0,3,h);for(let y=4;y<h;y+=5){g.fillStyle='rgba(245,245,245,0.35)';g.fillRect(x-3,y,6,1);}}
+for(const y of [58,118]){g.fillStyle='rgba(255,255,255,0.26)';g.fillRect(0,y-2.5,w,5);g.fillStyle='rgba(40,40,40,0.35)';g.fillRect(0,y+2.5,w,1.4);
+for(let x=5;x<w;x+=9){g.fillStyle='rgba(250,250,250,0.42)';g.fillRect(x,y-3,2.5,7);}}
+for(const [px,py,pw,ph] of [[34,154,34,22],[176,198,30,20],[92,32,26,18]]){g.fillStyle='rgba(230,230,230,0.25)';g.fillRect(px,py,pw,ph);
+g.strokeStyle='rgba(70,70,70,0.45)';g.lineWidth=1.2;g.strokeRect(px+1.5,py+1.5,pw-3,ph-3);}
+g.strokeStyle='rgba(240,240,240,0.45)';g.lineWidth=4;g.strokeRect(2,2,w-4,h-4);});
 sailBumpTex.colorSpace=THREE.NoColorSpace;
-const crossTex=canvasTex(64,64,(g,w,h)=>{g.fillStyle='#fff';g.fillRect(0,0,w,h);g.fillStyle='#c0392b';g.fillRect(26,12,12,40);g.fillRect(14,24,36,12);});
-const sparTex=canvasTex(128,128,(g,w,h)=>{g.fillStyle='#5c3a20';g.fillRect(0,0,w,h);
+const crossTex=canvasTex(128,128,(g,w,h)=>{g.scale(2,2);w=64;h=64;g.fillStyle='#f8f4ea';g.fillRect(0,0,w,h);
+for(let i=0;i<w;i+=2){g.fillStyle='rgba(120,100,70,0.05)';g.fillRect(i,0,1,h);g.fillRect(0,i,w,1);}
+g.fillStyle='#c0392b';g.fillRect(26,12,12,40);g.fillRect(14,24,36,12);
+g.fillStyle='rgba(120,25,18,0.45)';g.fillRect(26,12,12,2);g.fillRect(14,24,2,12);g.fillRect(48,24,2,12);g.fillRect(26,50,12,2);
+g.fillStyle='rgba(255,230,220,0.20)';g.fillRect(28,14,8,2);g.fillRect(16,26,8,2);
+g.strokeStyle='rgba(110,90,60,0.35)';g.lineWidth=2;g.strokeRect(4,4,w-8,h-8);});
+const sparTex=canvasTex(256,256,(g,w,h)=>{g.scale(2,2);w=128;h=128;g.fillStyle='#5c3a20';g.fillRect(0,0,w,h);
 for(let x=0;x<w;x+=4){const s=0.86+pseudo(x*0.7)*0.24;g.fillStyle=`rgb(${Math.round(92*s)},${Math.round(58*s)},${Math.round(32*s)})`;g.fillRect(x,0,4,h);}
-g.fillStyle='#242220';g.fillRect(0,28,w,6);g.fillRect(0,92,w,6);},true);
-const flagTex=canvasTex(64,64,(g,w,h)=>{g.fillStyle='#ffffff';g.fillRect(0,0,w,h);
-g.strokeStyle='rgba(0,0,0,0.08)';for(let y=0;y<h;y+=4){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke();}
-g.fillStyle='rgba(0,0,0,0.16)';g.fillRect(w-3,0,3,h);});
-const sparMat=new THREE.MeshStandardMaterial({map:sparTex,roughness:0.82,envMapIntensity:0.38});
-const trimMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.55,metalness:0.32,envMapIntensity:0.65});
-const rigMat=new THREE.LineBasicMaterial({color:'#221910',transparent:true,opacity:0.65});
+for(let i=0;i<70;i++){const gx=pseudo(i*2.1)*w;g.fillStyle=i%2?'rgba(30,18,8,0.22)':'rgba(194,146,92,0.16)';g.fillRect(gx,0,1,20+pseudo(i*3.7)*108);}
+for(const ky of [14,66,108]){g.fillStyle='rgba(30,18,8,0.38)';g.beginPath();g.ellipse(20+pseudo(ky)*88,ky,3.5,6,0,0,TAU);g.fill();
+g.fillStyle='rgba(152,104,58,0.3)';g.beginPath();g.ellipse(20+pseudo(ky)*88,ky,1.6,3,0,0,TAU);g.fill();}
+for(const by of [28,92]){g.fillStyle='#252220';g.fillRect(0,by,w,6);
+g.fillStyle='rgba(255,245,220,0.16)';g.fillRect(0,by,w,1.2);g.fillStyle='rgba(0,0,0,0.35)';g.fillRect(0,by+5,w,1.2);
+for(let rx=6;rx<w;rx+=10){g.fillStyle='rgba(198,158,92,0.50)';g.fillRect(rx,by+2,2,2);}}
+for(const ry of [52,76,112]){g.fillStyle='rgba(60,42,22,0.35)';g.fillRect(0,ry,w,2);g.fillStyle='rgba(214,182,128,0.28)';g.fillRect(0,ry,w,0.8);}
+},true);
+const flagTex=canvasTex(128,128,(g,w,h)=>{g.scale(2,2);w=64;h=64;g.fillStyle='#ffffff';g.fillRect(0,0,w,h);
+for(let y=0;y<h;y+=2.2){g.fillStyle=y%4<2?'rgba(0,0,0,0.05)':'rgba(255,255,255,0.04)';g.fillRect(0,y,w,1);}
+for(let x=0;x<w;x+=2.4){g.fillStyle='rgba(0,0,0,0.035)';g.fillRect(x,0,1,h);}
+for(let i=0;i<5;i++){const fx=8+i*11+pseudo(i)*3;g.fillStyle='rgba(0,0,0,0.06)';g.fillRect(fx,0,3,h);g.fillStyle='rgba(255,255,255,0.05)';g.fillRect(fx+3,0,3,h);}
+g.strokeStyle='rgba(0,0,0,0.24)';g.lineWidth=2;g.strokeRect(1,1,w-2,h-2);
+g.strokeStyle='rgba(0,0,0,0.20)';g.lineWidth=1.2;for(let x=4;x<w-4;x+=5){g.fillStyle='rgba(0,0,0,0.20)';g.fillRect(x,1,2,2);g.fillRect(x,h-3.5,2,2);}
+g.fillStyle='rgba(0,0,0,0.24)';g.fillRect(w-4,0,4,h);
+for(let y=2;y<h;y+=5){g.fillStyle='rgba(0,0,0,0.30)';g.fillRect(w-6,y,3,2);}
+});
+const flagBumpTex=canvasTex(128,128,(g,w,h)=>{g.scale(2,2);w=64;h=64;g.fillStyle='#b0b0b0';g.fillRect(0,0,w,h);
+for(let x=6;x<w;x+=11){g.fillStyle='rgba(240,240,240,0.35)';g.fillRect(x,0,5,h);g.fillStyle='rgba(70,70,70,0.25)';g.fillRect(x+8,0,3,h);}
+g.strokeStyle='rgba(250,250,250,0.4)';g.lineWidth=2;g.strokeRect(2,2,w-4,h-4);});
+flagBumpTex.colorSpace=THREE.NoColorSpace;
+const sparMat=new THREE.MeshStandardMaterial({map:sparTex,roughness:0.78,envMapIntensity:0.45});
+const trimMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.46,metalness:0.38,envMapIntensity:0.85});
+const rigMat=new THREE.LineBasicMaterial({color:'#38291a',transparent:true,opacity:0.72});
 /* sail pieces, built as grids so they can curve */
 function sqSail(cx,y0,y1,w,belly){
 const P=[],I=[];const nu=6,nv=4;
@@ -8435,6 +8792,35 @@ trimParts.push({g:new THREE.BoxGeometry(7.2,0.62,4.9),m:place(cx,cy+0.27,0,0),c:
 if(masts>=2){const capX=F.xF(0.16),capY=deckY(capX)+3.2;
 trimParts.push({g:new THREE.CylinderGeometry(1.1,1.35,2.2,8),m:place(capX,capY+1.1,0,0),c:woodC});
 trimParts.push({g:new THREE.CylinderGeometry(1.3,1.3,0.35,8),m:place(capX,capY+2.25,0,0),c:ironC});}
+/* --- fine deck dressing: lidded water casks, a lashed cargo crate, a stowed
+   spare spar, the ship's bell on its arch and the brass cage around the
+   stern lantern. All are baked into the same merged trim mesh. --- */
+{const foreX=MX[MX.length-1];
+const bx=foreX-7.2,by=deckY(bx)+0.86;
+for(const sd of [-1,1]){const bz=sd*3.65;
+trimParts.push({g:new THREE.CylinderGeometry(0.82,0.92,1.7,10),m:place(bx,by,bz,0),c:woodC});
+trimParts.push({g:new THREE.CylinderGeometry(0.86,0.86,0.16,10),m:place(bx,by+0.6,bz,0),c:ironC});
+trimParts.push({g:new THREE.CylinderGeometry(0.86,0.86,0.16,10),m:place(bx,by-0.6,bz,0),c:ironC});
+trimParts.push({g:new THREE.CylinderGeometry(0.78,0.78,0.08,10),m:place(bx,by+0.87,bz,0),c:C('#5a3d24')});
+trimParts.push({g:new THREE.BoxGeometry(0.22,0.1,0.22),m:place(bx,by+0.95,bz,0.3),c:C('#3a2a18')});}
+{const cx=foreX-5.1,cy=deckY(cx)+0.72,cz=3.75;
+trimParts.push({g:new THREE.BoxGeometry(1.5,1.34,1.5),m:place(cx,cy,cz,0.35),c:C('#7a5630')});
+trimParts.push({g:new THREE.BoxGeometry(1.62,0.18,1.62),m:place(cx,cy+0.58,cz,0.35),c:ropeC});
+trimParts.push({g:new THREE.BoxGeometry(1.62,0.18,1.62),m:place(cx,cy-0.58,cz,0.35),c:ropeC});}
+{const sx0=foreX-10.5,sx1=foreX-2.5,sz=-3.95;const sy0=deckY(sx0)+0.35,sy1=deckY(sx1)+0.35;
+trimParts.push({g:rod(V3v(sx0,sy0,sz),V3v(sx1,sy1,sz),0.28,0.18,5),c:C('#6a4a2c')});
+for(const sx of [sx0+1.5,sx1-1.5])trimParts.push({g:new THREE.TorusGeometry(0.33,0.09,5,8),m:place(sx,deckY(sx)+0.35,sz,Math.PI/2),c:ropeC});}
+{const kx=Math.min(foreX-4.2,8.0),ky=deckY(kx);
+for(const sd of [-1,1])trimParts.push({g:rod(V3v(kx,ky,sd*1.15),V3v(kx,ky+2.25,sd*1.15),0.22,0.18,5),c:woodC});
+trimParts.push({g:rod(V3v(kx,ky+2.25,-1.35),V3v(kx,ky+2.25,1.35),0.22,0.22,5),c:woodC});
+trimParts.push({g:new THREE.SphereGeometry(0.24,6,5),m:place(kx,ky+2.25,0,0),c:ironC});
+trimParts.push({g:rod(V3v(kx,ky+2.2,0),V3v(kx,ky+1.7,0),0.1,0.1,4),c:ironC});
+trimParts.push({g:new THREE.CylinderGeometry(0.28,0.62,0.72,10),m:place(kx,ky+1.36,0,0),c:brassC});
+trimParts.push({g:new THREE.SphereGeometry(0.28,8,6),m:place(kx,ky+1.75,0,0,1,0.6,1),c:brassC});
+trimParts.push({g:new THREE.SphereGeometry(0.14,5,4),m:place(kx,ky+0.95,0,0),c:ironC});}
+{const sx=F.xF(0),sy=F.sF(0)+(masts>=2?3.2:0),lx=sx-2;
+for(const [dx,dz] of [[-1.28,-1.28],[1.28,-1.28],[-1.28,1.28],[1.28,1.28]])trimParts.push({g:rod(V3v(lx+dx,sy+3.0,dz),V3v(lx+dx,sy+5.15,dz),0.085,0.085,4),c:brassC});
+for(const ly of [3.0,5.15])trimParts.push({g:new THREE.TorusGeometry(1.28,0.10,5,14),m:place(lx,sy+ly,0,0,1,1,1,Math.PI/2,0),c:brassC});}}
 const aft=0,fore=MX.length-1;
 const per=MX.map(()=>({spars:[],sq:[],fa:[],rig:[]}));
 MX.forEach((mx,i)=>{const PM=per[i];
@@ -8503,7 +8889,14 @@ const pennantGeo=(()=>{const g=new THREE.BufferGeometry();g.setAttribute('positi
 const figGeo=merge([
 {g:new THREE.CylinderGeometry(1.4,0.8,4.6,6),m:place(1.8,0.4,0,0,1,1,1,0,-Math.PI*0.36),c:WHITE3},
 {g:new THREE.SphereGeometry(1.15,7,6),m:place(4.2,1.9,0,0),c:WHITE3},
-{g:new THREE.ConeGeometry(0.9,2.8,5),m:place(3.0,2.5,0,0,1,1,1,0,-Math.PI*0.65),c:WHITE3}
+{g:new THREE.ConeGeometry(0.9,2.8,5),m:place(3.0,2.5,0,0,1,1,1,0,-Math.PI*0.65),c:WHITE3},
+/* sculpted sea-creature head: neck, snout, swept-back crest and side fins */
+{g:new THREE.CylinderGeometry(0.78,1.15,1.9,7),m:place(3.35,1.35,0,0,1,1,1,0,-Math.PI*0.14),c:WHITE3},
+{g:new THREE.ConeGeometry(0.48,1.9,6),m:place(5.55,2.28,0,0,1,1,1,0,-Math.PI/2),c:WHITE3},
+{g:new THREE.ConeGeometry(0.48,2.2,5),m:place(2.95,3.05,0,0,1,1,1,0,Math.PI*0.86),c:WHITE3},
+{g:new THREE.ConeGeometry(0.34,1.7,5),m:place(2.3,2.55,0,0,1,1,1,0,Math.PI*0.8),c:WHITE3},
+{g:new THREE.ConeGeometry(0.36,1.9,5),m:place(0.8,0.75,1.0,0,1,1,1,0,Math.PI*0.5),c:WHITE3},
+{g:new THREE.ConeGeometry(0.36,1.9,5),m:place(0.8,0.75,-1.0,0,1,1,1,0,-Math.PI*0.5),c:WHITE3}
 ]);
 const lampGeo=new THREE.SphereGeometry(1.3,8,6);const staffGeo=new THREE.CylinderGeometry(0.45,0.45,14,4);
 /* battle damage painted by the shader: scorch and shot holes on the hull,
@@ -8529,10 +8922,10 @@ if(n<cut)discard;diffuseColor.rgb*=0.55+0.45*smoothstep(cut,cut+0.07,n);}
 function makeShipView(styleI,masts,opts){
 const M=shipModel(styleI,masts);
 const grp=new THREE.Group(),body=new THREE.Group();grp.add(body);
-const hullMat=new THREE.MeshStandardMaterial({bumpMap:hullBumpTex,bumpScale:0.32,roughnessMap:hullRoughTex,roughness:1.0,side:THREE.DoubleSide,envMapIntensity:0.65});
+const hullMat=new THREE.MeshStandardMaterial({bumpMap:hullBumpTex,bumpScale:0.46,roughnessMap:hullRoughTex,roughness:1.0,side:THREE.DoubleSide,envMapIntensity:0.85});
 const dmgU={uDmg:{value:0},uSeed:{value:Math.random()*50}};hullMat.onBeforeCompile=hullDamageShader(dmgU);
-const sailMat=new THREE.MeshStandardMaterial({map:opts&&opts.cross?crossTex:sailTex,bumpMap:sailBumpTex,bumpScale:0.16,color:'#f2e8d5',roughness:0.92,side:THREE.DoubleSide,envMapIntensity:0.5,emissive:'#1a1712'});
-const flagMat=new THREE.MeshStandardMaterial({map:flagTex,color:'#2e9e8f',side:THREE.DoubleSide,roughness:0.8});
+const sailMat=new THREE.MeshStandardMaterial({map:opts&&opts.cross?crossTex:sailTex,bumpMap:sailBumpTex,bumpScale:0.26,color:'#f4ead8',roughness:0.86,side:THREE.DoubleSide,envMapIntensity:0.62,emissive:'#1a1712'});
+const flagMat=new THREE.MeshStandardMaterial({map:flagTex,bumpMap:flagBumpTex,bumpScale:0.22,color:'#2e9e8f',side:THREE.DoubleSide,roughness:0.76,envMapIntensity:0.55});
 sailMat.onBeforeCompile=sailHoleShader(dmgU);
 const add=(g,m,cast)=>{if(!g)return null;const o=new THREE.Mesh(g,m);o.castShadow=!!cast;o.receiveShadow=true;body.add(o);return o;};
 add(M.hull,hullMat,true);add(M.deck,deckMat,false);add(M.castle,hullMat,true);add(M.spars,sparMat,true);add(M.trim,trimMat,true);
@@ -8551,7 +8944,7 @@ const flag=new THREE.Mesh(flagGeo,flagMat);flag.position.set(M.stern.x-2,M.stern
 {const sf=new THREE.Mesh(staffGeo,sparMat);sf.position.set(M.stern.x-2,M.stern.y+7,0);body.add(sf);}
 const pen=new THREE.Mesh(pennantGeo,flagMat);{const mg=mastG[M.mainI];pen.position.copy(M.mainTop).add(V3v(0,2,0)).sub(mg.g.position);mg.g.add(pen);}
 const fig=new THREE.Mesh(figGeo,new THREE.MeshStandardMaterial({color:'#c8a038',metalness:0.6,roughness:0.4}));fig.position.set(M.bow.x-1,M.bow.y-3,0);fig.visible=false;body.add(fig);
-const lamp=new THREE.Mesh(lampGeo,new THREE.MeshBasicMaterial({color:'#ffd27a'}));lamp.position.set(M.stern.x-1,M.stern.y+4,0);lamp.visible=false;body.add(lamp);
+const lamp=new THREE.Mesh(lampGeo,new THREE.MeshBasicMaterial({color:new THREE.Color('#ffc46b').multiplyScalar(3.2)}));lamp.position.set(M.stern.x-1,M.stern.y+4,0);lamp.visible=false;body.add(lamp);
 scene.add(grp);
 return{grp,body,hullMat,sailMat,flagMat,mastG,dmgU,flag,pen,fig,lamp,styleI,masts,lastCd:0,kick:0,seen:0,tex:'',down:0};}
 function dropShipView(V){scene.remove(V.grp);V.hullMat.dispose();V.sailMat.dispose();V.flagMat.dispose();V.fig.material.dispose();V.lamp.material.dispose();}
@@ -9010,13 +9403,13 @@ function fx(type,x,y,z,vx,vy,vz,life,size){if(type==='fire'&&size>=3.3&&typeof f
 G3.fx=fx;
 function pointsMat(additive){return new THREE.ShaderMaterial({transparent:true,depthWrite:false,
 blending:additive?THREE.AdditiveBlending:THREE.NormalBlending,
-uniforms:{uScale:{value:1},uTex:{value:softDot},uFogC:{value:C('#c8dce8')},uFogNear:{value:800},uFogFar:{value:3000},uAdd:{value:additive?1:0}},
+uniforms:{uScale:{value:1},uTex:{value:softDot},uFogC:{value:C('#c8dce8')},uFogNear:{value:800},uFogFar:{value:3000},uAdd:{value:additive?1:0},uGain:{value:additive?2.4:1}},
 vertexShader:`attribute float aSize;attribute vec4 aCol;varying vec4 vCol;varying float vDepth;uniform float uScale;
 void main(){vCol=aCol;vec4 mv=modelViewMatrix*vec4(position,1.0);vDepth=-mv.z;gl_Position=projectionMatrix*mv;gl_PointSize=aSize*uScale/max(1.0,-mv.z);}`,
-fragmentShader:`uniform sampler2D uTex;uniform vec3 uFogC;uniform float uFogNear;uniform float uFogFar;uniform float uAdd;varying vec4 vCol;varying float vDepth;
+fragmentShader:`uniform sampler2D uTex;uniform vec3 uFogC;uniform float uFogNear;uniform float uFogFar;uniform float uAdd;uniform float uGain;varying vec4 vCol;varying float vDepth;
 void main(){float a=texture2D(uTex,gl_PointCoord).r;if(a<0.01)discard;
 float f=smoothstep(uFogNear,uFogFar,vDepth);
-vec3 col=mix(vCol.rgb,uFogC,f*(1.0-uAdd));
+vec3 col=mix(vCol.rgb*uGain,uFogC,f*(1.0-uAdd));
 float al=vCol.a*a*(1.0-f*uAdd*0.85);
 gl_FragColor=vec4(col,al);
 #include <colorspace_fragment>
@@ -9159,7 +9552,7 @@ let clear=1;if(player){_cv.set(c.x,CLOUD_ALT,c.y).project(camera);_pv.set(player
 const r=Math.max(spr.width,spr.height)*c.scale*CLOUD_SCALE/H;
 const d=Math.hypot((_cv.x-_pv.x)*W/H,_cv.y-_pv.y);clear=0.25+0.75*Math.min(1,Math.max(0,(d-r*0.3)/(r*0.9+0.001)));}
 m.material.opacity=CLOUD_ALPHA*(storm?1.6:1)*c.a*clear;
-if(storm)m.material.color.set('#8a94a0');else m.material.color.copy(skyUni.uHor.value).lerp(WHITE3,0.52);}}
+if(storm)m.material.color.set('#8a94a0');else m.material.color.copy(skyUni.uHor.value).lerp(WHITE3,0.30);}}
 /* weather: rain streaks, or one field of drifting points for snow, embers
    and the ghost-light of the haunted seas */
 const RAINN=1100,WXN=700;
@@ -9188,32 +9581,113 @@ for(let i=0;i<WXN;i++){const d=WXS[i];d.y+=up*spd*d.s*dt;if(d.y<0)d.y+=1;if(d.y>
 A[i*3]=bx+(d.x-0.5)*SX+Math.sin(t*0.8+d.ph)*12;A[i*3+1]=d.y*SY*(kind==='snow'?1:0.6);A[i*3+2]=bz+(d.z-0.5)*SZ;}
 wxGeo.attributes.position.needsUpdate=true;}}
 /* loot, crates and power-ups ---------------------------------------------------- */
-const crateTex=canvasTex(64,64,(g,w,h)=>{g.fillStyle='#8a5a2b';g.fillRect(0,0,w,h);g.strokeStyle='rgba(40,24,10,0.5)';g.lineWidth=2;
-for(let y=0;y<h;y+=11){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke();}g.fillStyle='#c9973f';g.fillRect(0,6,w,5);g.fillRect(0,h-11,w,5);g.fillRect(8,0,5,h);g.fillRect(w-13,0,5,h);});
-const crateMat=new THREE.MeshStandardMaterial({map:crateTex,roughness:0.9});
-const lootMats={gold:new THREE.MeshStandardMaterial({color:'#6a4520',roughness:0.8}),goldTrim:new THREE.MeshStandardMaterial({color:'#e8b83a',metalness:0.8,roughness:0.3,emissive:'#3a2a06'}),
-health:new THREE.MeshStandardMaterial({color:'#4a8a4a',roughness:0.8}),ammo:new THREE.MeshStandardMaterial({color:'#3a2a20',roughness:0.8}),band:new THREE.MeshStandardMaterial({color:'#c05a20',roughness:0.6})};
+const crateTex=canvasTex(256,256,(g,w,h)=>{g.scale(2,2);w=128;h=128;g.fillStyle='#3a2715';g.fillRect(0,0,w,h);
+/* six stout boards with individual tone, grain and sea-stained edges */
+for(let row=0;row<6;row++){const y=row*21.333+1.5,s=0.84+pseudo(row*3.7)*0.24;
+const r=Math.round(146*s),gr=Math.round(100*s),bl=Math.round(56*s);
+g.fillStyle=`rgb(${r},${gr},${bl})`;g.fillRect(2,y,w-4,19.3);
+g.fillStyle='rgba(255,226,184,0.12)';g.fillRect(2,y,w-4,1.4);
+g.fillStyle='rgba(26,15,7,0.42)';g.fillRect(2,y+18,w-4,1.6);
+for(let k=0;k<12;k++){const gy=y+2+pseudo(row*2.1+k*3.7)*15.5,gl=24+pseudo(row*1.3+k*4.3)*80;
+g.fillStyle=k%3===0?'rgba(28,17,8,0.18)':'rgba(224,186,132,0.10)';g.fillRect(pseudo(row*5.7+k*7.9)*w*0.86,gy,gl,0.9);}}
+/* bronze straps crossed over the boards */
+for(const x of [17,102]){g.fillStyle='#b6873c';g.fillRect(x,0,10,h);
+g.fillStyle='rgba(255,226,160,0.35)';g.fillRect(x,0,2,h);g.fillStyle='rgba(30,20,10,0.35)';g.fillRect(x+8.5,0,1.5,h);
+for(let y=7;y<h;y+=16){g.fillStyle='rgba(42,28,14,0.55)';g.fillRect(x+3,y,3,3);g.fillStyle='rgba(255,236,186,0.35)';g.fillRect(x+3.6,y+0.6,1.2,1.2);}}
+for(const y of [18,104]){g.fillStyle='rgba(166,122,58,0.86)';g.fillRect(0,y,w,9);
+g.fillStyle='rgba(255,226,160,0.32)';g.fillRect(0,y,w,1.5);g.fillStyle='rgba(30,20,10,0.32)';g.fillRect(0,y+7.5,w,1.5);}
+/* stencilled anchor over the middle boards */
+g.strokeStyle='rgba(46,28,12,0.45)';g.lineWidth=2.2;g.lineCap='round';
+g.beginPath();g.arc(64,48,3.2,0,TAU);g.stroke();g.beginPath();g.moveTo(64,51);g.lineTo(64,76);
+g.beginPath();g.moveTo(56,56);g.lineTo(72,56);g.stroke();
+g.beginPath();g.arc(64,70,11,0.15,Math.PI-0.15);g.stroke();
+g.fillStyle='rgba(40,26,14,0.35)';g.fillRect(30,90,68,1.4);
+/* damp corners, a little salt and scratches */
+{const wet=g.createLinearGradient(0,h,0,h-24);wet.addColorStop(0,'rgba(24,34,20,0.50)');wet.addColorStop(1,'rgba(24,34,20,0)');g.fillStyle=wet;g.fillRect(0,h-24,w,24);}
+for(let i=0;i<80;i++){g.fillStyle=i%2?'rgba(238,224,196,0.12)':'rgba(24,14,7,0.14)';g.fillRect(pseudo(i*4.1)*w,pseudo(i*7.7)*h,2+pseudo(i*2.3)*8,1);}
+});
+const crateBumpTex=canvasTex(256,256,(g,w,h)=>{g.scale(2,2);w=128;h=128;g.fillStyle='#5a5a5a';g.fillRect(0,0,w,h);
+for(let row=0;row<6;row++){const y=row*21.333+1.5,v=Math.round(170+pseudo(row*3.7)*54);g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(2,y,w-4,19.3);
+g.fillStyle='rgba(255,255,255,0.25)';g.fillRect(2,y,w-4,1.5);g.fillStyle='rgba(0,0,0,0.32)';g.fillRect(2,y+18,w-4,2);}
+for(const x of [17,102]){g.fillStyle='#e0e0e0';g.fillRect(x,0,10,h);g.fillStyle='rgba(0,0,0,0.25)';g.fillRect(x+8.5,0,1.5,h);}
+for(const y of [18,104]){g.fillStyle='#d8d8d8';g.fillRect(0,y,w,9);g.fillStyle='rgba(0,0,0,0.3)';g.fillRect(0,y+8,w,1.5);}
+});
+crateBumpTex.colorSpace=THREE.NoColorSpace;
+const crateMat=new THREE.MeshStandardMaterial({map:crateTex,bumpMap:crateBumpTex,bumpScale:0.26,roughness:0.82,envMapIntensity:0.38});
+const lootMats={gold:new THREE.MeshStandardMaterial({color:'#6a4520',roughness:0.8}),goldTrim:new THREE.MeshStandardMaterial({color:'#e8b83a',metalness:0.8,roughness:0.3,emissive:'#3a2a06',envMapIntensity:1.1}),
+health:new THREE.MeshStandardMaterial({color:'#4a8a4a',roughness:0.8}),ammo:new THREE.MeshStandardMaterial({color:'#3a2a20',roughness:0.8}),band:new THREE.MeshStandardMaterial({color:'#c05a20',roughness:0.6}),
+goldCoin:new THREE.MeshStandardMaterial({color:'#f2c14e',metalness:0.9,roughness:0.22,emissive:'#3a2604',envMapIntensity:1.25}),
+goldGlow:new THREE.MeshBasicMaterial({color:new THREE.Color('#ffc24a').multiplyScalar(2.8)}),
+healthGlass:new THREE.MeshStandardMaterial({color:'#3f9d54',roughness:0.18,metalness:0.1,emissive:'#0c2c16',envMapIntensity:1.15}),
+ammoIron:new THREE.MeshStandardMaterial({color:'#2c2f36',roughness:0.44,metalness:0.65,envMapIntensity:0.9}),
+healthGlow:new THREE.MeshBasicMaterial({color:new THREE.Color('#55d16e').multiplyScalar(1.8)}),
+cork:new THREE.MeshStandardMaterial({color:'#b48a5a',roughness:0.9}),
+spark:new THREE.MeshBasicMaterial({color:new THREE.Color('#ff9a3a').multiplyScalar(3.0)})};
 const ringGeo=new THREE.RingGeometry(0.8,1,32);ringGeo.rotateX(-Math.PI/2);
 const PCOL={med:'#4caf50',powder:'#ff7043',gust:'#64b5f6',hotshot:'#ff5722',reinforced:'#2e9e8f',gold:'#d4a017',escort:'#e8d5b0'};
 const PICON={med:'+',powder:'F',gust:'≋',hotshot:'▲',reinforced:'▣',gold:'$',escort:'⚑'};
 const iconTex={};
 function iconFor(type){if(iconTex[type])return iconTex[type];
-iconTex[type]=canvasTex(64,64,(g,w,h)=>{g.fillStyle=PCOL[type];g.beginPath();g.arc(32,32,28,0,TAU);g.fill();g.lineWidth=4;g.strokeStyle='#fff';g.stroke();
-g.fillStyle='#fff';g.font='800 34px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(PICON[type],32,34);});return iconTex[type];}
+iconTex[type]=canvasTex(128,128,(g,w,h)=>{
+/* enamel medallion: drop shadow, metal rim, gloss dome, engraved glyph */
+g.fillStyle='rgba(5,10,18,0.35)';g.beginPath();g.arc(64,67,55,0,TAU);g.fill();
+g.fillStyle='#c9a24e';g.beginPath();g.arc(64,64,56,0,TAU);g.fill();
+g.fillStyle='#f4d98b';g.beginPath();g.arc(64,64,51,0,TAU);g.fill();
+g.fillStyle=PCOL[type];g.beginPath();g.arc(64,64,46,0,TAU);g.fill();
+const gloss=g.createRadialGradient(46,40,2,64,64,50);gloss.addColorStop(0,'rgba(255,255,255,0.60)');gloss.addColorStop(0.32,'rgba(255,255,255,0.13)');gloss.addColorStop(0.75,'rgba(0,0,0,0.18)');gloss.addColorStop(1,'rgba(0,0,0,0.40)');g.fillStyle=gloss;g.beginPath();g.arc(64,64,46,0,TAU);g.fill();
+g.strokeStyle='rgba(255,245,212,0.75)';g.lineWidth=3;g.beginPath();g.arc(64,64,55,0,TAU);g.stroke();
+g.font='900 60px Georgia,serif';g.textAlign='center';g.textBaseline='middle';
+g.fillStyle='rgba(10,8,5,0.60)';g.fillText(PICON[type],65,69);g.fillStyle='#fff7e2';g.fillText(PICON[type],64,66);
+});return iconTex[type];}
+const auraTex=canvasTex(128,128,(g,w,h)=>{const r=g.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);
+r.addColorStop(0,'rgba(255,255,255,0.95)');r.addColorStop(0.28,'rgba(255,255,255,0.40)');r.addColorStop(0.62,'rgba(255,255,255,0.10)');r.addColorStop(1,'rgba(255,255,255,0)');
+g.fillStyle=r;g.fillRect(0,0,w,h);});auraTex.colorSpace=THREE.NoColorSpace;
 function lootView(f){const grp=new THREE.Group();let ring=null;
-if(f.isCargo){const b=new THREE.Mesh(new THREE.BoxGeometry(15,11,15),crateMat);b.castShadow=true;b.position.y=2;grp.add(b);
-ring=new THREE.Mesh(ringGeo,new THREE.MeshBasicMaterial({color:'#ffd166',transparent:true,opacity:0.6,depthWrite:false}));ring.scale.setScalar(20);grp.add(ring);}
-else if(f.type==='gold'){const b=new THREE.Mesh(new THREE.BoxGeometry(9,5,6),lootMats.gold);b.castShadow=true;grp.add(b);
-const lid=new THREE.Mesh(new THREE.CylinderGeometry(3,3,9,8,1,false,0,Math.PI),lootMats.goldTrim);lid.rotation.z=Math.PI/2;lid.position.y=2.4;grp.add(lid);
-ring=new THREE.Mesh(ringGeo,new THREE.MeshBasicMaterial({color:'#ffd166',transparent:true,opacity:0.5,depthWrite:false}));ring.scale.setScalar(11);grp.add(ring);}
-else{const m=new THREE.Mesh(new THREE.CylinderGeometry(3.4,3.4,8,10),f.type==='health'?lootMats.health:lootMats.ammo);m.rotation.z=Math.PI/2;m.castShadow=true;grp.add(m);
-const bd=new THREE.Mesh(new THREE.CylinderGeometry(3.6,3.6,1.6,10),lootMats.band);bd.rotation.z=Math.PI/2;grp.add(bd);}
+const setRing=(color,op,scale)=>{ring=new THREE.Mesh(ringGeo,new THREE.MeshBasicMaterial({color,transparent:true,opacity:op,depthWrite:false,blending:THREE.AdditiveBlending}));ring.scale.setScalar(scale);grp.add(ring);};
+if(f.isCargo){
+const b=new THREE.Mesh(new THREE.BoxGeometry(13.6,10,13.6),crateMat);b.castShadow=true;b.receiveShadow=true;b.position.y=2;grp.add(b);
+/* iron corner posts and twin hoops so the crate reads as nailed cargo */
+for(const sx of [-1,1])for(const sz of [-1,1]){const st=new THREE.Mesh(new THREE.BoxGeometry(1.4,10.5,1.4),lootMats.ammoIron);st.position.set(sx*6.2,2,sz*6.2);st.castShadow=true;grp.add(st);}
+for(const hy of [0.0,3.9]){for(const sz of [-1,1]){const h1=new THREE.Mesh(new THREE.BoxGeometry(14.0,0.85,0.85),lootMats.ammoIron);h1.position.set(0,hy,sz*6.55);grp.add(h1);}
+for(const sx of [-1,1]){const h2=new THREE.Mesh(new THREE.BoxGeometry(0.85,0.85,14.0),lootMats.ammoIron);h2.position.set(sx*6.55,hy,0);grp.add(h2);}}
+setRing('#ffd166',0.55,20);}
+else if(f.type==='gold'){
+const b=new THREE.Mesh(new THREE.BoxGeometry(9,5,6),lootMats.gold);b.castShadow=true;grp.add(b);
+for(const sx of [-2.8,2.8]){const st=new THREE.Mesh(new THREE.BoxGeometry(1.0,5.25,6.25),lootMats.goldTrim);st.position.x=sx;grp.add(st);}
+const foot=new THREE.Mesh(new THREE.BoxGeometry(9.4,0.7,6.4),lootMats.goldTrim);foot.position.y=-2.1;grp.add(foot);
+const lid=new THREE.Mesh(new THREE.CylinderGeometry(3.05,3.05,9,12,1,false,0,Math.PI),lootMats.goldTrim);lid.rotation.z=Math.PI/2;lid.position.y=2.5;grp.add(lid);
+const lock=new THREE.Mesh(new THREE.BoxGeometry(1.7,2.0,0.35),lootMats.goldTrim);lock.position.set(0,1.0,3.08);grp.add(lock);
+const hole=new THREE.Mesh(new THREE.BoxGeometry(0.4,0.75,0.12),new THREE.MeshBasicMaterial({color:'#1c1208'}));hole.position.set(0,1.05,3.28);grp.add(hole);
+const coinG=new THREE.CylinderGeometry(0.55,0.55,0.16,10);
+for(const p of [[-2.6,2.6,3.14],[2.1,2.35,3.14],[-0.7,2.45,3.18],[1.3,2.85,3.05],[-2.0,2.95,2.8],[2.9,2.75,2.7]]){const cn=new THREE.Mesh(coinG,lootMats.goldCoin);cn.position.set(p[0],p[1],p[2]);cn.rotation.x=0.12*p[0];cn.rotation.z=0.1*p[1];grp.add(cn);}
+const glow=new THREE.Mesh(new THREE.SphereGeometry(1.0,12,8),lootMats.goldGlow);glow.position.set(0,2.8,0.6);grp.add(glow);
+setRing('#ffd166',0.5,11);}
+else if(f.type==='health'){
+const m=new THREE.Mesh(new THREE.CylinderGeometry(3.0,3.0,7.2,16),lootMats.healthGlass);m.rotation.z=Math.PI/2;m.castShadow=true;grp.add(m);
+for(const bx of [-2.3,2.3]){const bd=new THREE.Mesh(new THREE.CylinderGeometry(3.15,3.15,0.85,16),lootMats.band);bd.rotation.z=Math.PI/2;bd.position.x=bx;grp.add(bd);}
+const neck=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.55,1.8,12),lootMats.healthGlass);neck.rotation.z=Math.PI/2;neck.position.x=4.5;grp.add(neck);
+const cork=new THREE.Mesh(new THREE.CylinderGeometry(1.25,1.25,0.7,12),lootMats.cork);cork.rotation.z=Math.PI/2;cork.position.x=5.75;grp.add(cork);
+const core=new THREE.Mesh(new THREE.SphereGeometry(1.5,10,8),lootMats.healthGlow);core.position.x=-0.5;grp.add(core);
+setRing('#8ce99a',0.55,11);}
+else{
+const m=new THREE.Mesh(new THREE.CylinderGeometry(3.0,3.0,7.0,14),lootMats.ammo);m.rotation.z=Math.PI/2;m.castShadow=true;grp.add(m);
+for(const bx of [-2.6,2.6]){const bd=new THREE.Mesh(new THREE.CylinderGeometry(3.16,3.16,1.0,14),lootMats.ammoIron);bd.rotation.z=Math.PI/2;bd.position.x=bx;grp.add(bd);}
+for(const sx of [-4.0,4.0]){const cap=new THREE.Mesh(new THREE.CylinderGeometry(2.55,2.55,0.8,14),lootMats.ammoIron);cap.rotation.z=Math.PI/2;cap.position.x=sx;grp.add(cap);}
+const fuse=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.3,1.8,6),lootMats.cork);fuse.position.set(1.2,3.55,0);fuse.rotation.z=-0.35;grp.add(fuse);
+const spark=new THREE.Mesh(new THREE.SphereGeometry(0.45,8,6),lootMats.spark);spark.position.set(1.55,4.4,0);grp.add(spark);
+setRing('#ffb066',0.5,11);}
 scene.add(grp);return{grp,ring,seen:0};}
 function powerView(p){const grp=new THREE.Group();
-const base=new THREE.Mesh(new THREE.CylinderGeometry(3.5,4.5,5,10),new THREE.MeshStandardMaterial({color:PCOL[p.type],roughness:0.5}));base.castShadow=true;grp.add(base);
-const orb=new THREE.Mesh(new THREE.SphereGeometry(3,12,8),new THREE.MeshBasicMaterial({color:PCOL[p.type]}));orb.position.y=7;grp.add(orb);
-const icon=new THREE.Sprite(new THREE.SpriteMaterial({map:iconFor(p.type),depthWrite:false}));icon.scale.set(14,14,1);icon.position.y=18;grp.add(icon);
-const ring=new THREE.Mesh(ringGeo,new THREE.MeshBasicMaterial({color:PCOL[p.type],transparent:true,opacity:0.6,depthWrite:false}));ring.scale.setScalar(18);grp.add(ring);
+const baseMat=new THREE.MeshStandardMaterial({color:PCOL[p.type],roughness:0.35,metalness:0.55,envMapIntensity:0.9});
+const base=new THREE.Mesh(new THREE.CylinderGeometry(3.3,4.5,5,16),baseMat);base.position.y=2.5;base.castShadow=true;grp.add(base);
+const collar=new THREE.Mesh(new THREE.TorusGeometry(3.5,0.4,8,22),lootMats.goldTrim);collar.rotation.x=Math.PI/2;collar.position.y=5.1;grp.add(collar);
+const orb=new THREE.Mesh(new THREE.SphereGeometry(2.8,16,12),new THREE.MeshBasicMaterial({color:new THREE.Color(PCOL[p.type]).multiplyScalar(2.4)}));orb.position.y=7.4;grp.add(orb);
+const core=new THREE.Mesh(new THREE.SphereGeometry(1.25,12,8),new THREE.MeshBasicMaterial({color:'#fff8e6'}));core.position.y=7.4;grp.add(core);
+const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:auraTex,color:PCOL[p.type],depthWrite:false,transparent:true,opacity:0.62,blending:THREE.AdditiveBlending}));halo.scale.set(27,27,1);halo.position.y=7.4;grp.add(halo);
+const icon=new THREE.Sprite(new THREE.SpriteMaterial({map:iconFor(p.type),depthWrite:false,transparent:true}));icon.scale.set(15,15,1);icon.position.y=19;grp.add(icon);
+const ringMat=new THREE.MeshBasicMaterial({color:PCOL[p.type],transparent:true,opacity:0.65,depthWrite:false,blending:THREE.AdditiveBlending});
+const ring=new THREE.Mesh(ringGeo,ringMat);ring.scale.setScalar(18);grp.add(ring);
+const ring2=new THREE.Mesh(ringGeo,ringMat.clone());ring2.scale.setScalar(13.5);ring2.rotation.x=1.15;ring2.rotation.z=0.4;ring2.position.y=3;grp.add(ring2);
 scene.add(grp);return{grp,ring,orb,seen:0};}
 const floatViews=new Map();
 function dropFloat(V){scene.remove(V.grp);V.grp.traverse(o=>{if(o.material&&!Object.values(lootMats).includes(o.material)&&o.material!==crateMat)o.material.dispose();
@@ -9227,6 +9701,7 @@ const medViews=new Map(),medRing=buoyRing(80,12,'#4caf50');medRing.visible=false
    out of the water in a pod, and in the haunted seas a school of pale fish. */
 const animalMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.5,metalness:0.05,envMapIntensity:0.6});
 const finMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.55,side:THREE.DoubleSide,envMapIntensity:0.6});
+const wildEyeMat=new THREE.MeshStandardMaterial({color:'#111214',roughness:0.3,metalness:0.1});
 /* a body lofted along +x: prof(u) gives [half-width, half-height, lift] from tail (u=0) to nose (u=1) */
 function loftGeo(L,segs,ring,prof,cTop,cBel){const P=[],Cc=[],I=[];const c=new THREE.Color();
 for(let s=0;s<=segs;s++){const u=s/segs,x=-L/2+u*L,[rw,rh,dy]=prof(u);
@@ -9254,6 +9729,7 @@ headC:body};
 /* wings reach along +z; the far side is mirrored */
 K.inner=finGeo([[0,0,0],[1.1,0.1,0],[0.9,0,4.2],[0,0,0],[0.9,0,4.2],[-1.3,0,4.2],[0,0,0],[-1.3,0,4.2],[-1.2,0,0]],wing,wing,1);
 K.outer=finGeo([[0.9,0,0],[0.3,0,5.2],[-1.3,0,0],[0.3,0,5.2],[-0.9,0,4.6],[-1.3,0,0]],wing,tip,5.2);
+K.primaries=finGeo([[0.15,0,4.9],[0.55,0,6.3],[-0.35,0,5.1],[0.15,0,4.9],[-0.25,0,4.8],[0,0,6.5],[-0.25,0,4.8],[-0.7,0,5.1],[-0.65,0,4.7],[-0.65,0,4.7],[-0.7,0,6.2],[-1.1,0,4.9]],wing,tip,6.5);
 kits[key]=K;return K;}
 function paint(g,col){const n=g.attributes.position.count,a=[];for(let i=0;i<n;i++)a.push(col.r,col.g,col.b);g.setAttribute('color',new THREE.Float32BufferAttribute(a,3));return g;}
 function makeBird(){const K=birdKit(),b=new THREE.Group();b.rotation.order='YXZ';
@@ -9264,6 +9740,8 @@ const tail=new THREE.Mesh(K.tail,finMat);tail.position.set(-3.3,0.15,0);b.add(ta
 const wings=[];for(const sd of [1,-1]){const sh=new THREE.Group();sh.position.set(0.5,0.35,sd*0.8);sh.scale.z=sd;b.add(sh);
 const inn=new THREE.Mesh(K.inner,finMat);inn.castShadow=true;sh.add(inn);
 const el=new THREE.Group();el.position.set(0,0,4.1);sh.add(el);const out=new THREE.Mesh(K.outer,finMat);out.castShadow=true;el.add(out);wings.push({sh,el,sd});}
+for(const w of wings){const pr=new THREE.Mesh(K.primaries,finMat);w.el.add(pr);}
+for(const sd of [1,-1]){const eye=new THREE.Mesh(new THREE.SphereGeometry(0.13,6,5),wildEyeMat);eye.position.set(3.95,0.62,sd*0.58);b.add(eye);}
 b.userData.wings=wings;b.scale.setScalar(0.85);return b;}
 function whaleKit(){if(kits.whale)return kits.whale;
 const top=C('#2a3440'),bel=C('#b4bcc4');
@@ -9429,12 +9907,16 @@ seaBase.set(B.water[1]).lerp(C(B.water[2]),0.5);seaU.uShal.value.set(B.water[0])
 seaMat.color.copy(seaBase).multiplyScalar(T.sea);
 const flash=Math.max(0,weather&&weather.lightning||0);
 const dim=Math.max(0,0.65-S.intensity);
-sun.color.copy(T.sunC);sun.intensity=(1.45+1.35*S.intensity)*(storm?0.5:1)*T.int+flash*4;
+sun.color.copy(T.sunC);sun.intensity=(1.55+1.5*S.intensity)*(storm?0.60:1)*T.int+flash*4;
 hemi.color.copy(skyUni.uHor.value).lerp(C('#ffffff'),0.3+dim*0.5);hemi.groundColor.set(B.water[1]).lerp(C('#808080'),dim*0.6);
-hemi.intensity=((0.9-0.3*S.intensity+dim*1.6)*(storm?0.95:1))*(0.45+0.55*T.int)+flash*1.5;
+hemi.intensity=((0.95-0.28*S.intensity+dim*1.65)*(storm?0.95:1))*(0.48+0.52*T.int)+flash*1.5;
 /* after dark a faint blue moonlight fills everything, so shapes read in the dark */
 {const G=clamp((1-T.int)/0.7,0,1);hemi.color.lerp(C('#6a82c0'),G*0.55);hemi.intensity+=G*0.32;}
-renderer.toneMappingExposure=1.0+(storm?-0.05:0)+dim*0.9+flash*0.3+T.exp;
+fillLight.color.copy(hemi.color).lerp(C('#cfe4ff'),0.55);
+fillLight.intensity=(0.26+0.30*S.intensity)*(0.4+0.6*T.int)*(storm?0.65:1);
+seaU.uSunDir.value.copy(sunL);
+seaU.uSunCol.value.copy(sun.color).multiplyScalar(Math.min(2.6,sun.intensity*0.55));
+renderer.toneMappingExposure=1.0+(storm?0.12:0)+dim*0.9+flash*0.3+T.exp;
 /* keep unlit foam & particles unified with fog and time-of-day light */
 {const ft=foamMat.uniforms.uFoamTint.value;
 ft.copy(hemi.color).multiplyScalar(0.45*hemi.intensity);
@@ -9490,6 +9972,9 @@ for(let i=0;i<SHIPL.length&&i<_lit.length;i++){const [s,V]=_lit[i],l=SHIPL[i],vs
 l.position.set(s.pos.x,26*vs,s.pos.y);l.distance=300*vs;l.intensity=90*a*V.fl;}
 for(let i=0;i<islands.length;i++){const g=islMeshes[i];if(!g)continue;const ix=islands[i].pos.x,iz=islands[i].pos.y;
 if(g.userData.pierLamp){const pl=g.userData.pierLamp;GLOWS.push([ix+pl[0],pl[1],iz+pl[2],20*(1+0.08*Math.sin(t*8+i)),1,0.8,0.44,0.55*a]);}
+if(g.userData.buoys){const B=g.userData.buoys,R=B.userData.radius,n=B.userData.count;
+for(let b=0;b<n;b++){const ba=b/n*TAU,bx=ix+Math.cos(ba)*R,bz=iz+Math.sin(ba)*R;
+GLOWS.push([bx,waveH(bx,bz,t)*0.8+11.0,bz,11.5*(1+0.1*Math.sin(t*2.4+b)),1,0.82,0.46,0.46*a]);}}
 if(g.userData.campfires){for(const cf of g.userData.campfires)GLOWS.push([ix+cf[0],cf[1],iz+cf[2],18*(1+0.12*Math.sin(t*10+i)),1,0.6,0.22,0.5*a]);}
 if(g.userData.vents){for(const vn of g.userData.vents)GLOWS.push([ix+vn[0],vn[1],iz+vn[2],22*(1+0.1*Math.sin(t*5+i)),1,0.45,0.12,0.45*a]);}
 if(g.userData.shrooms){for(const sh of g.userData.shrooms)GLOWS.push([ix+sh[0],sh[1],iz+sh[2],10,0.45,0.95,0.78,0.28*a]);}
@@ -9500,17 +9985,20 @@ GLOWS.push([wx,by+U.wallH+3,wz,60,1,0.7,0.4,0.1*a]);}}
 /* --- QUALITY STEPS ------------------------------------------------------------- */
 let frames=0,accMs=0,lastMs=0,quietUntil=0;
 function watchSpeed(now){
+if(G3.autoQuality===false)return;
 if(lastMs){const d=now-lastMs;if(d<200){accMs+=d;frames++;}}lastMs=now;
 if(now<quietUntil||frames<120)return;
 const avg=accMs/frames;frames=0;accMs=0;
 if(avg>26&&Q.level<3){Q.level++;
 if(Q.level===2&&Q.shadow<=1024)Q.level++;
 if(Q.level===1){Q.pr=Math.max(1,Q.pr*0.75);renderer.setPixelRatio(Q.pr);G3.resize();}
-else if(Q.level===2){sun.shadow.mapSize.set(1024,1024);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}}
-else if(Q.level===3){Q.shadows=false;sun.castShadow=false;Q.pr=1;renderer.setPixelRatio(1);G3.resize();}
+else if(Q.level===2){sun.shadow.mapSize.set(1024,1024);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}POST.bloom=false;}
+else if(Q.level===3){POST.enabled=false;Q.shadows=false;sun.castShadow=false;Q.pr=1;renderer.setPixelRatio(1);G3.resize();}
 quietUntil=now+3000;}}
 G3.quality=Q;
-G3.resize=function(){renderer.setPixelRatio(Q.pr);renderer.setSize(W,H,false);glCanvas.style.width=W+'px';glCanvas.style.height=H+'px';};
+G3.autoQuality=true;
+G3.post=POST;
+G3.resize=function(){renderer.setPixelRatio(Q.pr);renderer.setSize(W,H,false);glCanvas.style.width=W+'px';glCanvas.style.height=H+'px';POST.resize();};
 let lastT=0;
 G3.render=function(time){
 const now=performance.now();watchSpeed(now);
@@ -9519,7 +10007,7 @@ syncLight(time,dt);syncCamera();stars.position.copy(camera.position);
 syncSea(time);syncIslands(time,dt);syncShips(time);syncLamps(time);syncCrew(time,dt);syncGuns(time);syncShots(time);
 syncFloats(time,dt);syncClouds();syncWeather(time,dt);syncCurrents(time);syncBlockade(time);
 syncParticles(time,dt);flushFoam();
-renderer.render(scene,camera);};
+POST.render(scene,camera,time);};
 G3.waveH=waveH;G3._cam=camera;G3._scene=scene;
 G3.ok=true;
 G3.resize();
