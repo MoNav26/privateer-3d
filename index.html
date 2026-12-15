@@ -1537,7 +1537,7 @@ survivalSpawn:900,  /* How far out reinforcements appear. They used to
                         spend twenty seconds sailing in. Blockade got a
                         controlled ring; survival never did. */
 salvageCrates:9,     // crates put in the water
-salvageNeed:6,       // crates you must bring aboard
+salvageNeed:7,       // crates you must bring aboard; the wing now fishes too
 salvageTime:100,     // seconds before the rest goes down
 cargoClear:110,      /* a crate must sit at least this far outside an
                         island's shoreline -- inside that band it is
@@ -1625,7 +1625,7 @@ broadsideTurn:440,   // start steering for a firing position inside this range
 fireReach:430,       // may open fire on the selected target inside this range
 broadsideRange:190,  // preferred distance off the target's beam
 repairBelow:0.30,    // fall back to the home anchorage below this hull share
-repairRecover:0.62,  // return to the fight once repaired above this share
+repairRecover:0.58,  // return to the fight once repaired above this share
 protectRange:520,    // radius around an asset that counts as threatened
 lootSearch:340,      // how far an unengaged consort will detour for a floating item
 lootHomeReach:260,   // limit for home defenders, measured out from the shore
@@ -1708,11 +1708,11 @@ if(objective==='survival'){
 const sea=seaOf(curLevel);
 return obj.sunk>=(8+sea*2)?3:(obj.sunk>=(4+sea)?2:1);}
 if(objective==='salvage'){
-/* 9 or 8 of 9 = three stars, 7 = two, the minimum 6 = one. 7 of 9 is
-   0.778, which used to fall a hair under a 0.78 line and paid the same
-   single star as scraping home with the bare minimum. */
-const f=obj.got/Math.max(1,OBJ_TUNE.salvageCrates);
-return f>=0.85?3:(f>=0.75?2:1);}
+/* The wing now fishes crates too, so the bar moves up: the minimum
+   winning haul of 7 of 9 is one star, 8 is two, and all 9 are three. */
+if(obj.got>=OBJ_TUNE.salvageCrates)return 3;
+if(obj.got>=OBJ_TUNE.salvageCrates-1)return 2;
+return 1;}
 return clockTier();}
 function fightClock(){const t=Math.max(0,Math.floor(fightSec));
 return Math.floor(t/60)+':'+('0'+(t%60)).slice(-2);}
@@ -2989,7 +2989,10 @@ ship.braceLeft=Math.min(AI_ABIL.uses+1,(ship.braceLeft||0)+1);}
    it is worth. */
 class Flotsam{constructor(x,y,type){this.pos=new Vec2(x,y);this.type=type;this.life=600;this.bob=Math.random()*Math.PI*2;
 this.collected=false;
-this.value=type==='gold'?(10+Math.floor(Math.random()*21)):0;}
+/* Loose coin values trimmed ~12% in the AI-era balance pass: friendly
+   ships now sweep coins at full value instead of leaving them for the
+   85% salvage payout. */
+this.value=type==='gold'?(9+Math.floor(Math.random()*18)):0;}
 update(dt){
 /* Will this piece time out on THIS frame purely from decay? Captured
    before the pickup check below, which also zeroes life. */
@@ -3059,7 +3062,7 @@ ctx.restore();}}
 const POWER_TYPES=['med','powder','gust','hotshot','reinforced','gold','escort'];
 class Powerup{
 constructor(){this.pos=safePoint();this.type=POWER_TYPES[Math.floor(Math.random()*POWER_TYPES.length)];this.life=1200;this.bob=Math.random()*Math.PI*2;
-this.value=this.type==='gold'?(15+Math.floor(Math.random()*16)):0;}
+this.value=this.type==='gold'?(12+Math.floor(Math.random()*14)):0;}
 update(dt){this.life-=dt;this.bob+=dt*0.06;
 if(player&&player.pos.sub(this.pos).mag()<45){this.apply();this.life=0;}
 else{const mate=nearestFriendlyPickup(this.pos.x,this.pos.y,45);
@@ -3321,9 +3324,20 @@ if(convoy){dx=e.pos.x-convoy.pos.x;dy=e.pos.y-convoy.pos.y;if(dx*dx+dy*dy<pg)ret
 }}
 if(defend)return findLootForAlly(ship,home.pos.x,home.pos.y,home.radius+AI_TACTICS.lootHomeReach);
 return findLootForAlly(ship,ship.pos.x,ship.pos.y,AI_TACTICS.lootSearch);}
+/* Shore batteries are valid targets for the wing too. Used only when no
+   hostile hull has claimed the consort's guns, so target discipline is
+   preserved while she still helps reduce an enemy fort. */
+function enemyFortInBroadsideReach(ship){
+for(const isl of islands){const F=isl.fort;
+if(!F||F.hp<=0||isl.team<0||isl.team===ship.team)continue;
+if(isl.pos.sub(ship.pos).mag()<=400+isl.radius)return true;}
+return false;}
 function tryRepair(ship,dt){const home=islands.find(i=>i.team===ship.team);if(!home)return false;
 if(ship.pos.sub(home.pos).mag()<home.radius+70){if(ship.isPlayer)ship.fireCharges=FIRE_MAX_BASE+Save.upgLv('fire');
-if(ship.health<ship.maxHealth){const rate=ship.isPlayer?0.06:Math.max(0.06,ship.maxHealth*0.0005);
+/* AI hulls repair at 2.4%/s (was 3%/s before the tactical overhaul):
+   enough to reward a clean break for home, short enough that a retreat
+   cannot turn every fight into a long stern chase. */
+if(ship.health<ship.maxHealth){const rate=ship.isPlayer?0.06:Math.max(0.06,ship.maxHealth*0.0004);
 ship.health=Math.min(ship.maxHealth,ship.health+rate*dt);return true}}return false;}
 function collideIslands(ship){for(const isl of islands){const d=ship.pos.sub(isl.pos);const dist=d.mag();const minD=isl.radius+ship.radius-12;
 if(dist<minD&&dist>0){const n=d.norm();ship.pos=isl.pos.add(n.mul(minD));const vn=ship.vel.dot(n);if(vn<0)ship.vel=ship.vel.sub(n.mul(vn*1.5));
@@ -3701,8 +3715,14 @@ tier=Math.max(0,Math.min(SHIP_CLASSES.length-1,tier+(Math.random()<0.3?-1:0)));
 const sc=SHIP_CLASSES[tier];
 const c=enemyCurve(lv);
 const spdMult=Math.min(1.6,1+prog*0.6*0.15)*dm;
-return{health:Math.round(sc.hp*c.h*dm*(boss?2.2:1)),damage:sc.dmg*c.d*dm*(boss?1.6:1),
-speed:Math.min(6,sc.spd*spdMult*0.9),accuracy:Math.min(1,(0.4+prog*0.06)*dm),boss:boss,tier:tier};}
+/* AI-era trim: fleet captains now hold a real firing position and aim
+   their broadsides, so a far larger share of the old nominal battery
+   lands. Hulls are eased 4%, guns 10%, and accuracy is capped at 0.90
+   so even a sea-10 hard captain still leaves a tenth of the lead on the
+   table. Early-voyage numbers are close to the old curve; the trim is
+   mostly felt where accuracy used to run to 1.0. */
+return{health:Math.round(sc.hp*c.h*dm*(boss?2.2:1)*0.96),damage:sc.dmg*c.d*dm*(boss?1.6:1)*0.90,
+speed:Math.min(6,sc.spd*spdMult*0.9),accuracy:Math.min(0.90,(0.4+prog*0.05)*dm),boss:boss,tier:tier};}
 function huntStats(kills){const m=DIFF[difficulty].mult;
 /* Hunt has no voyage curve, so tier comes from kill count, floored by
    the player's hull and capped AT it — endless mode shouldn't outgrow
@@ -3711,7 +3731,12 @@ function huntStats(kills){const m=DIFF[difficulty].mult;
 let tier=Math.floor(kills/FLEET.huntKillsPerTier);
 tier=Math.max(tier,enemyTierFloor());
 tier=Math.max(0,Math.min(playerTier(),Math.min(SHIP_CLASSES.length-1,tier)));
-return{health:Math.round((100+kills*22)*m),damage:(15+kills*1.2)*m,speed:Math.min(5.5,(4.2+kills*0.08)*m),accuracy:Math.min(1,0.4+kills*0.04),boss:false,tier:tier};}
+/* Hunt is the one mode with no consorts to share the fight. The old
+   accuracy climb hit a perfect 1.0 lead at only fifteen kills; with the
+   new aimed broadsides that made every later hull a sniper. Accuracy now
+   levels off around a veteran consort's 0.86, and hull, gun and speed
+   growth are trimmed to match the stronger AI. */
+return{health:Math.round((100+kills*20)*m),damage:(15+kills*1.0)*m,speed:Math.min(5.3,(4.2+kills*0.07)*m),accuracy:Math.min(0.86,0.4+kills*0.025),boss:false,tier:tier};}
 function drawFigurehead(id){const fig=FIGUREHEADS.find(f=>f.id===id);if(!fig||!fig.col)return;
 ctx.fillStyle=fig.col;
 if(id==='dragon'||id==='serpent'){ctx.beginPath();ctx.moveTo(42,0);ctx.lineTo(56,-6);ctx.lineTo(50,0);ctx.lineTo(56,6);ctx.closePath();ctx.fill();}
@@ -4083,6 +4108,10 @@ const sideSign=(this.slot%2===0)?1:-1;
 broadsideStation(this,foe,broadsideSide(this,foe,sideSign),FLEET.escortStandoff,this.aiTarget);
 this.maxSpeed=chaseTop;}
 if(foe&&d<AI_TACTICS.fireReach&&this.cooldown<=0){this.fireBroadside(0.7,0,foe);}
+/* With no ship target in the fight, the wing still helps batter an enemy
+   fort. The pre-overhaul gunners did this by accident; now it is an
+   explicit fallback so the player is not left alone at a shore battery. */
+if((!foe||d>=FLEET.escortEngage)&&this.cooldown<=0&&enemyFortInBroadsideReach(this))this.fireBroadside(0.8,0);
 /* Keep clear of the flagship. Whatever the slot or the engagement
    says, a consort's steering point is pushed out of the player's own
    water, so the wing forms up AROUND her instead of through her. */
@@ -4245,13 +4274,16 @@ this.cdMax=baseCd*reloadMult;this.cooldown=this.cdMax;
 if(this.isPlayer)firedOnce=true;
 /* Lead the chosen target by its own speed over the shot's flight time. The
    captain's accuracy blends how much of that lead it trusts; low-accuracy
-   crews under-lead moving ships while veterans and flagships lead near true. */
+   crews under-lead moving ships while veterans and flagships lead close to
+   true. Even the best captain leaves a tenth of the lead on the table -- a
+   small deliberate miss that keeps high-level gunnery from becoming a
+   guaranteed hit. */
 let aim=null;
 if(target){
 const power=5+charge*8,tx=target.pos.x-this.pos.x,ty=target.pos.y-this.pos.y;
 const dist=Math.sqrt(tx*tx+ty*ty);
 const flight=dist/Math.max(1,power)*1.15;
-const lead=clamp(this.accuracy,0.25,1);
+const lead=clamp(this.accuracy,0.25,0.9);
 aim=new Vec2(target.pos.x+target.vel.x*flight*lead,target.pos.y+target.vel.y*flight*lead);}
 if(hasRight&&hasLeft){this.fireVolley(rightDir,charge,useAmmo,aim);this.pendingVolley={delay:18,charge:charge,ammo:useAmmo,side:-1};}
 else if(hasRight){this.fireVolley(rightDir,charge,useAmmo,aim);}
@@ -6623,7 +6655,7 @@ return null;}
 if(objective==='salvage'){
 obj.got=cargoAboard;
 /* Ending the moment the minimum is aboard made three stars
-   unreachable, since three stars asks for nearly all of it. The
+   unreachable, since three stars asks for all of it. The
    voyage now runs until the water is empty or the time is gone, so
    staying out for the last crates is a real choice against the risk
    of staying out. */

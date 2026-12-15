@@ -52,16 +52,26 @@ A graphics-focused copy of **The Privateer 3D — Build 145 (Step 20)**. The gam
 ### AI overhaul
 - **Fleet-wide tactical core:** every non-player captain now scores targets by distance, wounded hulls, the threat a foe poses to the ship, merchant or anchorage it is protecting, convoy priority, and target stickiness.
 - **Broadside tactics:** ships close on their chosen foe, then swing onto her beam at proper broadside range instead of steering bow-first into her. Guns only fire when the target is actually inside the broadside arc, and each AI shot is aimed at the target’s led position. A ship’s accuracy stat now controls how much of that lead it trusts.
-- **Survival:** non-boss AI ships and consorts that fall below 30% hull head for docking water on the near side of their home anchorage, fire defensively while retreating, repair at a useful rate, and rejoin the fight at 62%. Hunt ships keep using the medical ship.
+- **Survival:** non-boss AI ships and consorts that fall below 30% hull head for docking water on the near side of their home anchorage, fire defensively while retreating, repair at a useful rate, and rejoin the fight at 58%. Hunt ships keep using the medical ship.
 - **Friendly captains:** consorts and home defenders carry limited brace charges, formation consorts also carry a grapeshot charge, consorts have veteran accuracy, and the merchantman fires a defensive broadside when threatened.
 - **Mission-aware behavior:** convoy hunters still prioritise the trader but can answer a close attacker; blockade raiders orbit inside the held water; siege ships switch to beam tactics when engaged; home defenders pick the threat closest to their fort.
-- No ship hull, gun, speed, damage or win-condition numbers were changed. Existing mission roles and objective scripts remain in place.
+- The tactical overhaul is paired with the balance pass below so it changes how fights play without simply inflating every stat.
 
 ### Friendly pickups
 - All allied ships — consorts, home defenders, temporary escorts, prize ships and the convoy — can now collect floating loot and power-ups. The player keeps first claim while inside the pickup ring; otherwise the nearest friendly ship takes it.
 - When no hostile is close enough to threaten them, consorts, home defenders and escorts now actively steer out of formation to fetch nearby flotsam and power-ups, then rejoin their post. A close enemy, a retreat for repairs or a threatened anchorage cancels the detour. The convoy stays on its route and collects whatever falls directly on it.
-- Gold and salvage cargo still credit the captain. Health and ammunition drops restore the ally that took them, and timed gust, hot-shot and reinforced power-ups buff that ally directly. Escort power-ups still summon a temporary consort, while pillar-style healing and powder power-ups top up the collector.
+- Gold and salvage cargo still credit the captain. Health and ammunition drops restore the ally that took them, and timed gust, hot-shot and reinforced power-ups buff that ally directly. Escort power-ups still summon a temporary consort, while health and powder power-ups top up the collector.
 - Enemies are not eligible to collect these items.
+
+### Balance pass after the AI overhaul
+- **Enemy gunnery:** campaign captains cap at 90% accuracy instead of 100%, and accuracy grows more slowly at the top end. Even the best captain leaves 10% of the lead on the table.
+- **Enemy toughness:** ordinary enemy hulls are 4% lighter and guns 10% softer; boss hulls inherit the same trim.
+- **Hunt:** Hunt is the one mode with no consorts, so its accuracy ramp now levels off at 86% (around 18 kills) instead of reaching a perfect 100% lead at 15. Hull and gun growth are trimmed and the speed cap drops from 5.5 to 5.3.
+- **Repairs:** AI repairs now run at 2.4%/s and leave the anchorage at 58% hull instead of 62%, keeping break-offs from turning into long stern chases.
+- **Salvage:** with the wing fishing crates too, the winning haul is now 7 of 9; 8 earns two stars and all 9 earns three.
+- **Loose coins:** flotsam gold drops and gold power-ups are worth about 12% less, offsetting friendly ships sweeping coins at full value instead of leaving them for the 85% salvage payout.
+- **Forts:** formation escorts once again help bombard enemy shore batteries when no ship target is in range.
+- Upgrade costs, difficulty reward multipliers and timed-star thresholds were left on their existing curves; the coin trim absorbs the extra full-value pickups.
 
 ## Before / after
 
