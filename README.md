@@ -59,6 +59,7 @@ A graphics-focused copy of **The Privateer 3D — Build 145 (Step 20)**. The gam
 
 ### Friendly pickups
 - All allied ships — consorts, home defenders, temporary escorts, prize ships and the convoy — can now collect floating loot and power-ups. The player keeps first claim while inside the pickup ring; otherwise the nearest friendly ship takes it.
+- When no hostile is close enough to threaten them, consorts, home defenders and escorts now actively steer out of formation to fetch nearby flotsam and power-ups, then rejoin their post. A close enemy, a retreat for repairs or a threatened anchorage cancels the detour. The convoy stays on its route and collects whatever falls directly on it.
 - Gold and salvage cargo still credit the captain. Health and ammunition drops restore the ally that took them, and timed gust, hot-shot and reinforced power-ups buff that ally directly. Escort power-ups still summon a temporary consort, while pillar-style healing and powder power-ups top up the collector.
 - Enemies are not eligible to collect these items.
 
