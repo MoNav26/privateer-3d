@@ -57,6 +57,11 @@ A graphics-focused copy of **The Privateer 3D — Build 145 (Step 20)**. The gam
 - **Mission-aware behavior:** convoy hunters still prioritise the trader but can answer a close attacker; blockade raiders orbit inside the held water; siege ships switch to beam tactics when engaged; home defenders pick the threat closest to their fort.
 - No ship hull, gun, speed, damage or win-condition numbers were changed. Existing mission roles and objective scripts remain in place.
 
+### Friendly pickups
+- All allied ships — consorts, home defenders, temporary escorts, prize ships and the convoy — can now collect floating loot and power-ups. The player keeps first claim while inside the pickup ring; otherwise the nearest friendly ship takes it.
+- Gold and salvage cargo still credit the captain. Health and ammunition drops restore the ally that took them, and timed gust, hot-shot and reinforced power-ups buff that ally directly. Escort power-ups still summon a temporary consort, while pillar-style healing and powder power-ups top up the collector.
+- Enemies are not eligible to collect these items.
+
 ## Before / after
 
 Both images below show the original Build 145 on the left and this edition on the right, captured at the same resolution and deterministic scene. All four comparison images are 3200×900.

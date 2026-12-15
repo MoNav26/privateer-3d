@@ -2961,6 +2961,23 @@ else if(type==='flash'){p.life=p.max=8;p.size=7}else if(type==='splinter'){p.lif
 else if(type==='fire'){p.life=p.max=30;p.size=4}else{p.life=p.max=30;p.size=4+Math.random()*3}return;}}
 let dmgNumbers=[],flotsams=[];
 function spawnDmgNumber(x,y,text,color,crit){dmgNumbers.push({x,y,text:String(text),color,crit:!!crit,life:crit?55:40,vy:-1.5});}
+/* Who gets the next floating item? The player keeps first claim when they are
+   inside the pickup ring, exactly as before. Otherwise the nearest living
+   friendly ship collects it, so drops no longer rot while the wing fights
+   elsewhere. Enemies are deliberately not candidates. */
+function nearestFriendlyPickup(x,y,r){
+if(player&&player.health>0&&player.sinking===0){
+const dx=player.pos.x-x,dy=player.pos.y-y;if(dx*dx+dy*dy<r*r)return player;}
+let best=null,bd=r*r;
+for(const a of allies){
+if(!a||a.health<=0||a.sinking>0)continue;
+const dx=a.pos.x-x,dy=a.pos.y-y,d=dx*dx+dy*dy;
+if(d<bd){bd=d;best=a;}}
+return best;}
+/* Ammo drops for an AI consort top up its counted special allowances. */
+function refillAllyAmmo(ship){
+if(ship.canSpecial)ship.grapeLeft=Math.min(AI_ABIL.uses+1,(ship.grapeLeft||0)+1);
+ship.braceLeft=Math.min(AI_ABIL.uses+1,(ship.braceLeft||0)+1);}
 /* A sunk ship's drop: drifts and bobs until collected or it expires. */
 /* A sunk ship's drop. Gold value is rolled HERE, at spawn, not at
    pickup — end-of-battle salvage pays out a share of whatever was
@@ -2990,11 +3007,21 @@ this.collected=true;this.life=0;
    would have made every uncollected crate count as brought home. */
 if(this.isCargo)cargoAboard++;
 return;}
+/* A friendly consort, defender, escort, convoy or prize can fish it out too. */
+const mate=nearestFriendlyPickup(this.pos.x,this.pos.y,this.pickupR||50);
+if(mate){this.giveToAlly(mate);this.collected=true;this.life=0;return;}
 /* Gold that sinks before the player can reach it is banked for the
    end-of-battle salvage payout instead of vanishing. Flotsam only
    floats ~10s, so without this, salvage would only ever capture ships
    sunk in the last seconds of a fight rather than everything earned. */
 if(timingOut&&!this.collected&&this.type==='gold')expiredGold+=this.value;}
+giveToAlly(ship){
+if(this.isCargo){cargoAboard++;spawnDmgNumber(ship.pos.x,ship.pos.y,'CARGO +1','#ffd166');return;}
+if(this.type==='gold'){const g=Math.round(this.value*payMult());runGold+=g;Save.curGold+=g;
+spawnDmgNumber(ship.pos.x,ship.pos.y,'+'+g+' 💰','#d4a017');Snd.coin();}
+else if(this.type==='health'){ship.health=Math.min(ship.maxHealth,ship.health+20);
+spawnDmgNumber(ship.pos.x,ship.pos.y,'+20','#4caf50');}
+else{refillAllyAmmo(ship);spawnDmgNumber(ship.pos.x,ship.pos.y,'AMMO +','#ff7043');}}
 draw(){const sx=pX(this.pos.x),sy=pY(this.pos.y)+Math.sin(this.bob)*3;ctx.save();ctx.translate(sx,sy);
 if(this.isCargo){
 /* CARGO IS NOT COINAGE. A crate used to be drawn as an ordinary gold
@@ -3031,6 +3058,8 @@ constructor(){this.pos=safePoint();this.type=POWER_TYPES[Math.floor(Math.random(
 this.value=this.type==='gold'?(15+Math.floor(Math.random()*16)):0;}
 update(dt){this.life-=dt;this.bob+=dt*0.06;
 if(player&&player.pos.sub(this.pos).mag()<45){this.apply();this.life=0;}
+else{const mate=nearestFriendlyPickup(this.pos.x,this.pos.y,45);
+if(mate){this.applyToAlly(mate);this.life=0;}}
 return this.life>0;}
 apply(){
 if(this.type==='med'){player.health=Math.min(player.maxHealth,player.health+25);spawnDmgNumber(player.pos.x,player.pos.y,'+25','#4caf50');}
@@ -3040,6 +3069,23 @@ else if(this.type==='hotshot'){boosts.damage=720;spawnDmgNumber(player.pos.x,pla
 else if(this.type==='reinforced'){boosts.shield=600;spawnDmgNumber(player.pos.x,player.pos.y,'REINFORCED!','#2e9e8f');Snd.fanfare();}
 else if(this.type==='gold'){const g=Math.round(this.value*payMult());runGold+=g;Save.curGold+=g;spawnDmgNumber(player.pos.x,player.pos.y,'+'+g+' 💰','#d4a017');Snd.coin();}
 else if(this.type==='escort'){spawnTempEscort();spawnDmgNumber(player.pos.x,player.pos.y,'ESCORT!','#d4a017');Snd.fanfare();}}
+/* The same pickup taken by a friendly captain buffs that ship: heals and
+   powder go to her own hull and gunnery allowances, while fleet-wide boons
+   (gold, a temporary consort, and the three timed boosts) still help the
+   captain's cause. */
+applyToAlly(ship){
+if(this.type==='med'){ship.health=Math.min(ship.maxHealth,ship.health+25);
+spawnDmgNumber(ship.pos.x,ship.pos.y,'+25','#4caf50');}
+else if(this.type==='powder'){refillAllyAmmo(ship);spawnDmgNumber(ship.pos.x,ship.pos.y,'AMMO +','#ff7043');}
+else if(this.type==='gust'){ship.aiGustT=Math.max(ship.aiGustT||0,720);
+spawnDmgNumber(ship.pos.x,ship.pos.y,'GUST!','#64b5f6');Snd.fanfare();}
+else if(this.type==='hotshot'){ship.aiHotT=Math.max(ship.aiHotT||0,720);
+spawnDmgNumber(ship.pos.x,ship.pos.y,'HOT SHOT!','#ff5722');Snd.fanfare();}
+else if(this.type==='reinforced'){ship.aiShieldT=Math.max(ship.aiShieldT||0,600);
+spawnDmgNumber(ship.pos.x,ship.pos.y,'REINFORCED!','#2e9e8f');Snd.fanfare();}
+else if(this.type==='gold'){const g=Math.round(this.value*payMult());runGold+=g;Save.curGold+=g;
+spawnDmgNumber(ship.pos.x,ship.pos.y,'+'+g+' 💰','#d4a017');Snd.coin();}
+else if(this.type==='escort'){spawnTempEscort();spawnDmgNumber(ship.pos.x,ship.pos.y,'ESCORT!','#d4a017');Snd.fanfare();}}
 draw(time){const sx=pX(this.pos.x),sy=pY(this.pos.y)+Math.sin(this.bob)*4;
 if(sx<-40||sx>W+40||sy<-40||sy>H+40)return;
 const cols={med:'#4caf50',powder:'#ff7043',gust:'#64b5f6',hotshot:'#ff5722',reinforced:'#2e9e8f',gold:'#d4a017',escort:'#e8d5b0'};
@@ -3653,6 +3699,7 @@ this.damage=stats?stats.damage:15;this.maxSpeed=stats?stats.speed:4.2;this.isBos
 this.cooldown=0;this.cdMax=120;this.fireCharges=FIRE_MAX_BASE+Save.upgLv('fire');
 this.aiState='patrol';this.aiTarget=new Vec2(x,y);this.aiTimer=0;this.wakeAcc=0;
 this.aiSide=((Math.floor(Math.abs(x)*0.37+Math.abs(y)*0.53+this.angle*97))&1)?1:-1;this.aiFoe=null;this.aiRepairing=false;
+this.aiGustT=0;this.aiHotT=0;this.aiShieldT=0;
 this.accuracy=stats&&stats.accuracy!=null?stats.accuracy:(isPlayer?1:0.6);
 this.sinking=0;this.sinkSpin=(Math.random()<0.5?-1:1)*0.03;this.dmgAcc=0;this.repairing=false;
 this.escort=new Vec2(0,0);this.stuckTimer=0;this.defendHome=false;this.raider=false;this.isTemp=false;this.pendingVolley=null;this.slot=0;
@@ -3680,6 +3727,7 @@ update(dt){
 if(this.sinking>0){this.sinking+=0.012*dt;this.angle+=this.sinkSpin*dt;this.vel=this.vel.mul(Math.pow(0.94,dt));this.pos=this.pos.add(this.vel.mul(dt));
 if(Math.random()<0.35)spawn(this.pos.x+(Math.random()-.5)*30,this.pos.y+(Math.random()-.5)*30,'splash');
 if(Math.random()<0.2)spawn(this.pos.x,this.pos.y,'smoke');return;}
+if(this.aiGustT>0)this.aiGustT-=dt;if(this.aiHotT>0)this.aiHotT-=dt;if(this.aiShieldT>0)this.aiShieldT-=dt;
 /* Sailing physics: acceleration scales with how well the ship's
    heading aligns with the wind (windAlign, -1 to 1 via dot product)
    — sailing with the wind is faster than into it. Shallow water near
@@ -3701,6 +3749,7 @@ if(!this.isPlayer&&this.aiBraceT>0)speedMult*=AI_ABIL.braceSpeed;
 if(inShallows)speedMult*=0.4;
 if(this.slowT>0)speedMult*=ammoDef(1).slow.speed;
 if(this.isPlayer&&boosts.speed>0)speedMult*=1.5;
+if(!this.isPlayer&&this.aiGustT>0)speedMult*=1.35;
 let throttle=0,turnRate=0;
 if(this.isPlayer){
 /* HELM PRIORITY — exactly one source steers per frame. See the note by
@@ -4071,6 +4120,7 @@ let dmgBonus=this.isPlayer?(Save.upgLv('dmg')*2+SHIP_CLASSES[Save.curShipClass].
 :(this.team===0?(Save.upgLv('escort_pow')*2+Math.max(0,(SHIP_CLASSES[Math.min(this.tier,SHIP_CLASSES.length-1)].dmg-10)*FLEET.escortDmgScale))
 :Math.max(0,Math.round(this.damage)-10));
 if(this.isPlayer&&boosts.damage>0)dmgBonus+=8;
+if(!this.isPlayer&&this.aiHotT>0)dmgBonus+=8;
 const myClass=SHIP_CLASSES[Math.min(this.tier,SHIP_CLASSES.length-1)];
 const nShot=Math.max(3,Math.min(9,3+Math.floor((myClass&&myClass.guns?myClass.guns:16)/25)));
 for(let i=0;i<nShot;i++){const off=(i-(nShot-1)/2)*12,fo=fwd.mul(off);
@@ -7178,6 +7228,7 @@ const critMult=2+Math.min(LUCK_MULT_CAP,luckLv*LUCK_MULT_STEP);
 if(Math.random()<critChance){dmg*=critMult;crit=true;if(p.team===0&&countsStats())Save.counters.crits++;if(p.team===0)spawnDmgNumber(t.pos.x,t.pos.y,'CRIT '+Math.round(dmg),'#ffd54f',true);}
 if(isBracing&&t.isPlayer)dmg*=(1-braceStats().reduction);
 if(boosts.shield>0&&t.isPlayer)dmg*=0.5;
+if(!t.isPlayer&&t.aiShieldT>0)dmg*=0.5;
 if(p.type===1){
 /* Chain no longer just scrubs the current velocity — it fouls the
    rigging for a set time, and everything that depends on rigging
