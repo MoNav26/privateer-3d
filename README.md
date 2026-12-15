@@ -1,6 +1,6 @@
 # The Privateer 3D — Build 145 (Step 20)
 
-A graphics-focused copy of **The Privateer 3D — Build 145 (Step 20)**. The campaign, 500 voyages, ships, controls, saves and 2D fallback are preserved; this edition rebuilds the look of the 3D view and adds a tactical AI overhaul, shared pickups, a rebalance pass, a 3D/2.5D view toggle and a previewed, confirmed Sailmaker while keeping the single-file, offline, no-build-step format.
+A graphics-focused copy of **The Privateer 3D — Build 145 (Step 20)**. The campaign, 500 voyages, ships, controls, saves and 2D fallback are preserved; this edition rebuilds the look of the 3D view and adds a tactical AI overhaul, shared pickups, a rebalance pass, a 3D/2.5D view toggle and a 3D-aware, previewed, confirmed Sailmaker while keeping the single-file, offline, no-build-step format.
 
 **▶ Play in your browser:** https://monav26.github.io/privateer-3d/
 
@@ -64,9 +64,11 @@ A graphics-focused copy of **The Privateer 3D — Build 145 (Step 20)**. The cam
 - Enemies are not eligible to collect these items.
 
 ### Sailmaker confirmation and preview
-- The Sailmaker now shows a small **ship preview** beside the Sails, Hull Paint, Figurehead and Flag swatches. It wears the current wardrobe, or the cosmetic currently waiting for confirmation.
-- Choosing an unowned cosmetic no longer purchases it immediately. It highlights the choice, previews it on the ship and opens a confirmation bar with the name, price and purse. **BUY** completes the purchase; **CANCEL** or **Esc** returns to the current look without spending.
-- This gate covers sails, hull paint, figureheads, flags and rigging traditions in both Campaign and Free Roam. Already-owned items still equip immediately, and on narrow screens the preview stacks above the swatches.
+- The Sailmaker now shows a small **ship preview** beside the Sails, Hull Paint, Figurehead and Flag swatches. It wears the current wardrobe, or the cosmetic currently being previewed.
+- Clicking an unowned colour, figurehead or flag only selects it for preview — even when the purse cannot afford it. An explicit **BUY** button in the preview bar confirms the purchase (and stays disabled when the item is short of gold), while **CANCEL** or **Esc** restores the current look without spending.
+- Rigging traditions sit in a responsive **two-column card grid** (one column on narrow screens) instead of a single tall list. Each card shows the rig preview on the left with its description and example ship names to the right (plus price on unowned traditions), and **RIG**, **RIGGED**, or **PREVIEW** for any unowned tradition (including ones that are locked or unaffordable). A previewed tradition also shows its own **BUY & RIG** button in the bar, disabled until both the sea requirement and the price are met.
+- In **3D view**, both the main ship preview and every rigging-tradition card use the actual 3D ship models, canvas, hull paint, flags and figureheads from the 3D renderer; in 2.5D they use the hand-drawn preview. The grid and preview stack cleanly on narrow screens.
+- This preview/purchase flow covers sails, hull paint, figureheads, flags and rigging traditions in both Campaign and Free Roam. Already-owned colours and gear still equip immediately, and Free Roam keeps its own wardrobe and purse.
 
 ### Balance pass after the AI overhaul
 - **Enemy gunnery:** campaign captains cap at 90% accuracy instead of 100%, and accuracy grows more slowly at the top end. Even the best captain leaves 10% of the lead on the table.

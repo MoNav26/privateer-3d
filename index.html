@@ -181,7 +181,26 @@ transition:transform .12s,box-shadow .12s;color:#2a1c0c;line-height:1}
 .cosConfirm button{pointer-events:auto;cursor:pointer;font-family:"Pirata One",Georgia,serif;font-size:calc(14px * var(--fs));padding:6px 12px;border-radius:7px;border:2px solid #3a2311;background:linear-gradient(160deg,#8a6a2a,#6a4e1e);color:#ffe9c4;transition:transform .12s}
 .cosConfirm button.buy{background:linear-gradient(160deg,#3a7a4a,#2a5a36)}
 .cosConfirm button:hover{transform:translateY(-2px)}
+.cosConfirm button:disabled{opacity:.4;cursor:not-allowed;transform:none}
 @media (max-width:860px){.cosSplit{grid-template-columns:1fr}.cosPrevPanel{max-width:380px;margin:0 auto 4px}.cosCol h2:first-child{margin-top:8px}}
+.styleGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch;margin:8px 0 12px}
+.styleCard{display:grid;grid-template-columns:minmax(140px,36%) minmax(0,1fr);grid-template-areas:"prev info" "prev act";column-gap:10px;row-gap:4px;align-items:start;min-width:0;position:relative;padding:7px;border-radius:8px;border:1px solid rgba(139,90,43,.38);background:rgba(139,90,43,.10)}
+.styleCard.previewable{cursor:pointer}
+.styleCard.previewable:hover{border-color:var(--rope);background:rgba(139,90,43,.16)}
+.styleCard.cur{border-color:var(--gold)}
+.styleCard.want{box-shadow:inset 0 0 0 2px var(--gold);background:rgba(212,160,23,.12)}
+.styleCard canvas{grid-area:prev;display:block;width:100%;height:auto;align-self:start;border-radius:6px;border:1px solid rgba(139,90,43,.35);background:rgba(10,44,74,.25)}
+.styleCard .info{grid-area:info;display:flex;flex-direction:column;min-width:0;gap:1px}
+.styleCard .nm{font-weight:800;font-size:calc(13px * var(--fs));line-height:1.25;color:var(--ink)}
+.styleCard .ds{font-size:calc(10.5px * var(--fs));line-height:1.35;color:#4a2c10}
+.styleCard .ds.ex{color:#6b4423;font-style:italic}
+.styleCard .meta{margin-top:3px;font-size:calc(10px * var(--fs));font-weight:800;color:#7a4a1f}
+.styleCard .meta.lock{color:#8a3324}
+.styleCard .act{grid-area:act;display:flex;justify-content:flex-start;align-items:center;gap:6px;margin-top:2px}
+.styleCard button{pointer-events:auto;cursor:pointer;font-family:"Pirata One",Georgia,serif;font-size:calc(13px * var(--fs));padding:5px 11px;border-radius:7px;border:2px solid #3a2311;background:linear-gradient(160deg,#8a6a2a,#6a4e1e);color:#ffe9c4;transition:transform .12s}
+.styleCard button:hover{transform:translateY(-2px)}
+.styleCard .rigged{font-weight:800;font-size:calc(10px * var(--fs));letter-spacing:.06em;color:#6b4423}
+@media (max-width:720px){.styleGrid{grid-template-columns:1fr}}
 .volrow{display:flex;align-items:center;gap:10px;margin:9px 0}
 .volrow label{width:80px;font-weight:800;font-size:calc(13px * var(--fs));color:var(--ink)}
 .volrow input[type=range]{flex:1;accent-color:var(--rope);pointer-events:auto}
@@ -1353,9 +1372,10 @@ let showHelp=false,settingsFrom='menu',helpFrom='main',runGold=0,runDamageTaken=
    the squadron you must beat. */
 let runGuardSunk=0,runGuardTotal=0;
 let pendingDeleteSlot=-1,pendingRenameSlot=-1;
-/* Sailmaker purchase awaiting a second click: {kind:'sail'|'hull'|'fig'|
-   'flag'|'style', id:'...'}. Set after choosing an unowned cosmetic and
-   cleared by Confirm, Cancel, or leaving the Sailmaker. */
+/* Sailmaker cosmetic currently being previewed: {kind:'sail'|'hull'|'fig'|
+   'flag'|'style', id:'...'}. An unowned choice lands here for inspection
+   whether or not it is affordable; only the BUY button spends, and Cancel
+   or leaving the Sailmaker clears it. */
 let pendingCos=null;
 let currentBiome=BIOMES[0],weather={storm:false,fog:0,lightning:0},weatherPs=[];
 let oarStamina=100,oarExhausted=false,oarsActive=false,allyRespawnTimer=0;
@@ -2445,8 +2465,8 @@ if(!keepPending)pendingCos=null;
 const frc=frContext();
 let pendingMeta=pendingCos?cosMeta(pendingCos.kind,pendingCos.id):null;
 if(pendingCos&&(!pendingMeta||pendingMeta.owned)){pendingCos=null;pendingMeta=null;}
-/* The preview wears the current wardrobe, and while a purchase waits it
-   previews the candidate cosmetic on the same hull. */
+/* The preview wears the current wardrobe; an unowned item the captain has
+   clicked (even one that cannot be bought yet) is worn here for inspection. */
 const viewSkin={sail:cosGet('sail','white'),hull:cosGet('hull','natural'),
 figurehead:cosGet('figurehead','none'),flag:cosGet('flag','teal')};
 let viewStyle=styleIdx(activeStyle().id);
@@ -2459,50 +2479,58 @@ nmOf(HULL_COLS,viewSkin.hull,'Natural')+'</b><br>Figurehead <b>'+nmOf(FIGUREHEAD
 '</b> \u00b7 Flag <b>'+nmOf(FLAGS,viewSkin.flag,'Privateer')+'</b>';
 let confirmBar='';
 if(pendingMeta){
-const costLine=frc?'Free Roam Pool \u2014 no campaign gold is spent':
-goldStr(pendingMeta.cost)+' gold \u00b7 Purse '+goldStr(cosGold());
-confirmBar='<div class="cosConfirm"><div class="txt"><b>Buy '+pendingMeta.name+' '+pendingMeta.label+'?</b>'+
+const enough=cosGold()>=pendingMeta.cost;
+const canBuy=pendingMeta.seaOk&&enough;
+let costLine;
+if(frc)costLine='Free Roam Pool \u2014 no campaign gold is spent';
+else if(!pendingMeta.seaOk)costLine='Unlocks at Sea '+(pendingMeta.item.unlockSea+1)+' \u00b7 '+pendingMeta.cost+' gold';
+else if(!enough)costLine=pendingMeta.cost+' gold \u00b7 You have '+goldStr(cosGold())+' \u2014 '+(pendingMeta.cost-cosGold())+' short';
+else costLine=pendingMeta.cost+' gold \u00b7 Purse '+goldStr(cosGold());
+confirmBar='<div class="cosConfirm"><div class="txt"><b>Previewing '+pendingMeta.name+' '+pendingMeta.label+'</b>'+
 '<span>'+costLine+'</span></div><div class="acts">'+
 '<button data-action="cosbuycancel">CANCEL</button>'+
-'<button class="buy" data-action="cosbuyconfirm">'+(pendingMeta.kind==='style'?'BUY &amp; RIG':'BUY')+'</button></div></div>';}
+'<button class="buy" data-action="cosbuyconfirm"'+(canBuy?'':' disabled')+'>'+(pendingMeta.kind==='style'?'BUY &amp; RIG':'BUY')+'</button></div></div>';}
 let sails='',hulls='',figs='',flags='';
-for(const s of SAIL_COLS){const owned=s.cost===0||cosOwned()['sail_'+s.id];
+for(const s of SAIL_COLS){
 const want=pendingMeta&&pendingMeta.kind==='sail'&&pendingMeta.id===s.id?' want':'';
-sails+='<button class="cos '+(cosGet('sail','white')===s.id?'sel':'')+want+'" style="background:'+s.col+'" data-action="sail" data-id="'+s.id+'" '+(owned||cosGold()>=s.cost?'':'disabled')+' title="'+s.nm+(s.cost?' ('+s.cost+'g)':'')+'"></button>';}
-for(const h of HULL_COLS){const owned=h.cost===0||cosOwned()['hull_'+h.id];
+sails+='<button class="cos '+(cosGet('sail','white')===s.id?'sel':'')+want+'" style="background:'+s.col+'" data-action="sail" data-id="'+s.id+'" title="'+s.nm+(s.cost?' ('+s.cost+'g)':'')+'"></button>';}
+for(const h of HULL_COLS){
 const want=pendingMeta&&pendingMeta.kind==='hull'&&pendingMeta.id===h.id?' want':'';
-hulls+='<button class="cos '+(cosGet('hull','natural')===h.id?'sel':'')+want+'" style="background:'+h.col+'" data-action="hullp" data-id="'+h.id+'" '+(owned||cosGold()>=h.cost?'':'disabled')+' title="'+h.nm+(h.cost?' ('+h.cost+'g)':'')+'"></button>';}
-for(const f of FIGUREHEADS){const owned=f.cost===0||cosOwned()['fig_'+f.id];
+hulls+='<button class="cos '+(cosGet('hull','natural')===h.id?'sel':'')+want+'" style="background:'+h.col+'" data-action="hullp" data-id="'+h.id+'" title="'+h.nm+(h.cost?' ('+h.cost+'g)':'')+'"></button>';}
+for(const f of FIGUREHEADS){
 const want=pendingMeta&&pendingMeta.kind==='fig'&&pendingMeta.id===f.id?' want':'';
-figs+='<button class="cosb '+(cosGet('figurehead','none')===f.id?'sel':'')+want+'" data-action="fig" data-id="'+f.id+'" '+(owned||cosGold()>=f.cost?'':'disabled')+'><span class="sw" style="background:'+(f.col||'transparent')+'"></span>'+f.nm+'</button>';}
-for(const f of FLAGS){const owned=f.cost===0||cosOwned()['flag_'+f.id];
+figs+='<button class="cosb '+(cosGet('figurehead','none')===f.id?'sel':'')+want+'" data-action="fig" data-id="'+f.id+'" title="'+f.nm+(f.cost?' ('+f.cost+'g)':'')+'"><span class="sw" style="background:'+(f.col||'transparent')+'"></span>'+f.nm+'</button>';}
+for(const f of FLAGS){
 const want=pendingMeta&&pendingMeta.kind==='flag'&&pendingMeta.id===f.id?' want':'';
-flags+='<button class="cosb '+(cosGet('flag','teal')===f.id?'sel':'')+want+'" data-action="flag" data-id="'+f.id+'" '+(owned||cosGold()>=f.cost?'':'disabled')+'><span class="sw" style="background:'+f.col+'"></span>'+f.nm+'</button>';}
+flags+='<button class="cosb '+(cosGet('flag','teal')===f.id?'sel':'')+want+'" data-action="flag" data-id="'+f.id+'" title="'+f.nm+(f.cost?' ('+f.cost+'g)':'')+'"><span class="sw" style="background:'+f.col+'"></span>'+f.nm+'</button>';}
 /* Shipwright's rigging traditions. Each is a one-off purchase that
    re-rigs and re-names every hull you own; stats never change. Gated by
    BOTH gold and progress so they cannot all be bought early. Free Roam
    has every tradition from the start and keeps its own selection. */
-let styleRows='';
+let styleCards='';
 for(const st of SHIP_STYLES){
 const owned=styleUnlocked(st);
 const cur=activeStyle().id===st.id;
-const seaOk=frContext()||maxSeaReached()>=st.unlockSea;
+const seaOk=frc||maxSeaReached()>=st.unlockSea;
 const want=pendingMeta&&pendingMeta.kind==='style'&&pendingMeta.id===st.id?' want':'';
-let btn;
-if(cur)btn='<button disabled>\u2693</button>';
+let btn,meta='';
+if(cur)btn='<span class="rigged">\u2693 RIGGED</span>';
 else if(owned)btn='<button data-action="setstyle" data-id="'+st.id+'">RIG</button>';
-else if(!seaOk)btn='<button disabled title="Reach sea '+(st.unlockSea+1)+'">\ud83d\udd12</button>';
-else btn='<button data-action="buystyle" data-id="'+st.id+'" '+(cosGold()<st.cost?'disabled':'')+'>'+st.cost+' \ud83d\udcb0</button>';
+else{
+/* Even a tradition blocked by purse or sea can be previewed; its Buy
+   button sits in the preview bar and stays disabled until both gates open. */
+btn='<button data-action="previewstyle" data-id="'+st.id+'">PREVIEW</button>';
+meta='<div class="meta'+(seaOk?'':' lock')+'">'+st.cost+' gold'+(seaOk?'':' \u00b7 Unlocks at Sea '+(st.unlockSea+1))+'</div>';}
 /* A tradition is nothing but its canvas, so the row has to SHOW the
    canvas \u2014 buying a rig used to be a leap of faith based on one
    line of description. */
-styleRows+='<div class="upg'+want+'"'+((owned||seaOk)?'':' style="opacity:.55"')+'>'+
-'<canvas class="stylePrev" data-ship="'+Save.curShipClass+'" data-style="'+styleIdx(st.id)+'" width="240" height="144"></canvas>'+
+styleCards+='<div class="styleCard'+(cur?' cur':'')+(owned?'':' previewable')+want+'"'+(owned?'':' data-action="previewstyle" data-id="'+st.id+'"')+'>'+
+'<canvas class="stylePrev" data-ship="'+Save.curShipClass+'" data-style="'+styleIdx(st.id)+'" width="360" height="216"></canvas>'+
 '<div class="info">'+
-'<div class="nm">'+st.nm+(cur?' \u2693 (rigged)':'')+'</div>'+
-'<div class="ds">'+st.ds+' \u00b7 e.g. '+st.names[0]+', '+st.names[7]+', '+st.names[13]+'</div>'+
-((owned||seaOk)?'':'<div class="ds" style="color:#8a3324;font-weight:800">Unlocks at Sea '+(st.unlockSea+1)+'</div>')+
-'</div>'+btn+'</div>';}
+'<div class="nm">'+st.nm+'</div>'+
+'<div class="ds">'+st.ds+'</div>'+
+'<div class="ds ex">e.g. '+st.names[0]+', '+st.names[7]+', '+st.names[13]+'</div>'+meta+
+'</div><div class="act">'+btn+'</div></div>';}
 const colorCol=
 '<h2>Sails</h2><div class="cosrow">'+sails+'</div><h2>Hull Paint</h2><div class="cosrow">'+hulls+'</div>'+
 '<h2>Figurehead</h2><div class="cosgrid">'+figs+'</div><h2>Flag</h2><div class="cosgrid">'+flags+'</div>';
@@ -2513,11 +2541,11 @@ confirmBar+
 '<canvas class="cosPreview" id="cosPreview" width="360" height="216"></canvas>'+
 '<div class="cosPrevCaption">'+lookCaption+'</div></div>'+
 '<div class="cosCol">'+colorCol+'</div></div>'+
-'<h2>Rigging Tradition</h2>'+styleRows+
+'<h2>Rigging Tradition</h2><div class="styleGrid">'+styleCards+'</div>'+
 '<div class="windnote">A tradition re-rigs and re-names every hull in your dockyard. It changes nothing about how a ship sails or fights \u2014 a Baghlah and a Third-rate 74 are the same warship under different canvas. Enemy squadrons always sail the rig of their home sea.</div>'+
 '<div class="modebtns"><button class="mode" data-action="'+(frc?'freeroamback':'menu')+'"><b>BACK</b><span>'+(frc?'Free Roam voyages':'Mode select')+'</span></button></div>');
-const cv=document.getElementById('cosPreview');if(cv){try{drawShipPreview(cv,Save.curShipClass,viewStyle,viewSkin);}catch(e){}}
-overlay.querySelectorAll('.stylePrev').forEach(function(cv){try{drawShipPreview(cv,parseInt(cv.dataset.ship),parseInt(cv.dataset.style));}catch(e){}});
+const cv=document.getElementById('cosPreview');if(cv){try{drawAnyShipPreview(cv,Save.curShipClass,viewStyle,viewSkin);}catch(e){}}
+overlay.querySelectorAll('.stylePrev').forEach(function(cv){try{drawAnyShipPreview(cv,parseInt(cv.dataset.ship),parseInt(cv.dataset.style),viewSkin);}catch(e){}});
 if(pendingCos){const sc=overlay.querySelector('.log');if(sc)sc.scrollTop=0;}
 }
 function showDockyard(){
@@ -4697,6 +4725,14 @@ if(masts===1)sail(-8,22,20,true);
 else if(masts===2){sail(-5,20,20,false);sail(20,12,12,true);}
 else{sail(-20,16,17,false);sail(-2,18,21,false);sail(18,13,12,true);}
 g.restore();}
+/* Sailmaker thumbnails (and the rigging-tradition cards) switch to the
+   same 3D ship renderer when the player is in 3D mode. The 2D drawing is
+   both the fallback and the 2.5D look. */
+function drawAnyShipPreview(cv,i,styleI,skin){
+if(cv&&use3DView()&&window.G3&&G3.previewShip){
+try{if(G3.previewShip(cv,{shipClass:i,styleI:styleI,skin:skin}))return;}catch(e){}}
+drawShipPreview(cv,i,styleI,skin);
+}
 function safePoint(){for(let t=0;t<12;t++){const p=new Vec2((Math.random()-.5)*(WORLD_HALF*2-500),(Math.random()-.5)*(WORLD_HALF*2-500));let ok=true;for(const isl of islands)if(p.sub(isl.pos).mag()<isl.radius+160){ok=false;break}if(ok)return p;}return new Vec2(0,0);}
 /* medical ship: roams, heals ANY ship, announced by foghorn (Hunt only) */
 class MedicalShip{
@@ -7224,12 +7260,13 @@ enterVoyage(levelSelectMode==='freeroam'?'freeroam':'campaign',parseInt(b.datase
 else if(a==='buy'){
 const def=UPG_DEF.find(u=>u.id===b.dataset.id);const cost=Save.upgCost(def);
 if(Save.curGold>=cost&&Save.upgLv(def.id)<def.max){Save.curGold-=cost;if(Save.isFR()){Save.freeroamUpgrades[def.id]=(Save.freeroamUpgrades[def.id]||0)+1;}else{Save.upgrades[def.id]=(Save.upgrades[def.id]||0)+1;}Save.save();Snd.coin();showShop();}}
-else if(a==='buystyle'){
+else if(a==='buystyle'||a==='previewstyle'){
 /* Purchase gated by gold AND campaign progress. Free Roam never buys —
-   every tradition is available there from the start. The first click
-   only arms the purchase; cosbuyconfirm does the spending. */
+   every tradition is available there from the start. Choosing an unowned
+   tradition only previews it, whether or not it is affordable or unlocked;
+   the BUY button in the preview bar does the spending. */
 const p=cosMeta('style',b.dataset.id);
-if(p&&!p.owned&&p.seaOk&&cosGold()>=p.cost){pendingCos={kind:p.kind,id:p.id};showCos(true);}}
+if(p&&!p.owned){pendingCos={kind:p.kind,id:p.id};showCos(true);}}
 else if(a==='setstyle'){
 const st=SHIP_STYLES.find(x=>x.id===b.dataset.id);
 if(st&&styleUnlocked(st)){
@@ -7240,12 +7277,13 @@ else if(a==='sail'||a==='hullp'||a==='fig'||a==='flag'){
 /* All four wardrobe purchases share one shape and route through the
    isolated accessors, so Free Roam spends its own gold into its own
    wardrobe and the campaign captain is untouched. Unowned items just
-   arm a purchase; the confirm button below is the only spender. */
+   open a preview — even when the purse cannot buy them yet — and the
+   BUY button in the preview bar is the only spender. */
 const kind=a==='hullp'?'hull':a;
 const p=cosMeta(kind,b.dataset.id);
 if(p){
 if(p.owned){cosSet(p.slot,p.id);Save.save();showCos();}
-else if(cosGold()>=p.cost){pendingCos={kind:p.kind,id:p.id};showCos(true);}}}
+else{pendingCos={kind:p.kind,id:p.id};showCos(true);}}}
 else if(a==='cosbuycancel'){pendingCos=null;showCos();}
 else if(a==='cosbuyconfirm'){
 if(pendingCos){
@@ -10390,6 +10428,93 @@ syncSea(time);syncIslands(time,dt);syncShips(time);syncLamps(time);syncCrew(time
 syncFloats(time,dt);syncClouds();syncWeather(time,dt);syncCurrents(time);syncBlockade(time);
 syncParticles(time,dt);flushFoam();
 POST.render(scene,camera,time);};
+/* --- PREVIEW RENDERER ---------------------------------------------------------
+   Sailmaker thumbnails use the same ship models, canvas rigs, paint and
+   flags as the live 3D view when the player has chosen 3D. One small,
+   off-screen renderer is created lazily; each thumbnail is rendered to it
+   and composited onto the 2D preview canvas. If a second WebGL context
+   cannot be made, previewShip() returns false and the 2D preview takes
+   over. */
+const pvShips=new Map();
+let pvR=null,pvScene=null,pvCam=null;
+const pvDir=new THREE.Vector3(0.36,0.30,0.89).normalize();
+const pvW=360,pvH=216;
+const pvBox=new THREE.Box3();
+function pvInit(){
+if(pvR)return true;
+try{
+const c=document.createElement('canvas');c.width=pvW;c.height=pvH;
+const r=new THREE.WebGLRenderer({canvas:c,alpha:true,antialias:true,preserveDrawingBuffer:true});
+r.setPixelRatio(1);r.setSize(pvW,pvH,false);
+r.toneMapping=renderer.toneMapping;r.toneMappingExposure=renderer.toneMappingExposure;r.outputColorSpace=renderer.outputColorSpace;
+pvR=r;pvScene=new THREE.Scene();
+const hemi=new THREE.HemisphereLight(0xe8f3ff,0x1a2c38,1.1);pvScene.add(hemi);
+const key=new THREE.DirectionalLight(0xfff1d4,2.4);key.position.set(-110,150,90);pvScene.add(key);
+const fill=new THREE.DirectionalLight(0xbfe0ff,0.85);fill.position.set(120,70,-80);pvScene.add(fill);
+pvCam=new THREE.PerspectiveCamera(31,pvW/pvH,0.1,4000);
+return true;
+}catch(e){pvR=null;pvScene=null;pvCam=null;return false;}
+}
+function pvShipFor(styleI,masts){
+const key=styleI+'|'+masts;
+let V=pvShips.get(key);if(V)return V;
+V=makeShipView(styleI,masts);
+scene.remove(V.grp);pvScene.add(V.grp);pvShips.set(key,V);
+return V;
+}
+G3.previewShip=function(canvas,opts){
+if(!canvas||!opts)return false;
+const sc=SHIP_CLASSES[opts.shipClass|0];if(!sc)return false;
+if(!pvInit())return false;
+try{
+const style=(opts.styleI==null?styleIdx(activeStyle().id):(opts.styleI|0));
+const skin=opts.skin||{sail:'white',hull:'natural',flag:'teal',figurehead:'none'};
+const V=pvShipFor(style,sc.masts||2);
+for(const o of pvShips.values())o.grp.visible=(o===V);
+V.grp.visible=true;
+const sail=(SAIL_COLS.find(c=>c.id===skin.sail)||SAIL_COLS[0]);
+const hull=(HULL_COLS.find(c=>c.id===skin.hull)||HULL_COLS[0]);
+const flag=(FLAGS.find(c=>c.id===skin.flag)||FLAGS[0]);
+const fig=FIGUREHEADS.find(c=>c.id===skin.figurehead)||null;
+const ports=clamp(Math.round(sc.guns/9),3,12),tiers=sc.guns>=70?2:1,band='#c9a24e';
+const texKey=hull.col+band+ports+tiers;
+if(V.tex!==texKey){V.tex=texKey;V.hullMat.map=hullTex(hull.col,band,ports,tiers);V.hullMat.needsUpdate=true;}
+V.sailMat.color.set(sail.col);V.sailMat.emissive.setRGB(0.08,0.071,0.058);
+V.flagMat.color.set(flag.col);
+V.fig.visible=!!(fig&&fig.col);if(fig&&fig.col)V.fig.material.color.set(fig.col);
+V.lamp.visible=false;V.dmgU.uDmg.value=0;
+V.grp.position.set(0,0,0);V.grp.rotation.set(0,-0.34,0);V.grp.scale.setScalar(sc.scale||1);
+V.body.position.set(0,0,0);V.body.rotation.set(0,0,0);
+for(const m of V.mastG){m.g.visible=true;m.g.rotation.set(0,0,0);m.sqP.scale.x=1;m.faP.scale.z=1;}
+V.grp.updateMatrixWorld(true);
+pvBox.setFromObject(V.grp);
+/* Fit the actual box inside the thumbnail instead of its circumscribed
+   sphere. A long, low ship fills a 5:3 card much better this way. */
+const pvCenter=pvBox.getCenter(new THREE.Vector3());
+const pvRight=new THREE.Vector3().crossVectors(new THREE.Vector3(0,1,0),pvDir).normalize();
+const pvUp=new THREE.Vector3().crossVectors(pvDir,pvRight).normalize();
+let pvMaxR=0,pvMaxU=0;
+for(let xi=0;xi<2;xi++)for(let yi=0;yi<2;yi++)for(let zi=0;zi<2;zi++){
+const p=new THREE.Vector3(xi?pvBox.max.x:pvBox.min.x,yi?pvBox.max.y:pvBox.min.y,zi?pvBox.max.z:pvBox.min.z).sub(pvCenter);
+pvMaxR=Math.max(pvMaxR,Math.abs(p.dot(pvRight)));pvMaxU=Math.max(pvMaxU,Math.abs(p.dot(pvUp)));}
+const pvFov=pvCam.fov*Math.PI/180,pvHFov=2*Math.atan(Math.tan(pvFov/2)*(pvW/pvH));
+const dist=Math.max(pvMaxR/Math.tan(pvHFov/2),pvMaxU/Math.tan(pvFov/2))*1.14;
+pvCam.position.copy(pvCenter).addScaledVector(pvDir,dist);
+pvCam.lookAt(pvCenter);
+pvCam.near=Math.max(0.1,dist*0.02);pvCam.far=dist*6;pvCam.updateProjectionMatrix();
+pvR.setSize(pvW,pvH,false);pvR.setClearColor(0x000000,0);pvR.clear();
+pvR.render(pvScene,pvCam);
+const g=canvas.getContext('2d');if(!g)return false;
+const w=canvas.width,h=canvas.height;
+g.clearRect(0,0,w,h);
+const sky=g.createLinearGradient(0,0,0,h*0.6);sky.addColorStop(0,'#87CEEB');sky.addColorStop(1,'#b0e0e6');
+g.fillStyle=sky;g.fillRect(0,0,w,h*0.6);
+const sea=g.createLinearGradient(0,h*0.6,0,h);sea.addColorStop(0,'#0e6a82');sea.addColorStop(1,'#073a4e');
+g.fillStyle=sea;g.fillRect(0,h*0.6,w,h*0.4);
+g.drawImage(pvR.domElement,0,0,w,h);
+return true;
+}catch(e){return false;}
+};
 G3.waveH=waveH;G3._cam=camera;G3._scene=scene;
 G3.ok=true;
 G3.resize();
