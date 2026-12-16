@@ -10472,6 +10472,17 @@ const _reflSize=new THREE.Vector2(),_reflClear=new THREE.Color();
 /* The mirrored scene is captured after the main frame, so the water reads a
    reflection one frame behind. That lag is invisible in motion and lets the
    extra pass reuse the shadow map the main view just updated. */
+/* Only solid things belong in a water reflection. Particles, stars, halos,
+   beam sprites, cloud sheets and line effects are transparent helpers that
+   looked like a field of dots when mirrored; hide them for this one pass. */
+const _reflHidden=[];
+function _hideReflTransparent(o){
+if(!o.visible)return;
+const m=o.material;
+const ghost=Array.isArray(m)?m.every(x=>x&&x.transparent):(m&&m.transparent);
+if(o.isPoints||o.isSprite||o.isLine||ghost){o.visible=false;_reflHidden.push(o);return;}
+if(o.children)for(let i=0;i<o.children.length;i++)_hideReflTransparent(o.children[i]);
+}
 function renderPlanarReflection(){
 renderer.getDrawingBufferSize(_reflSize);
 const rw=Math.max(2,Math.floor(_reflSize.x*0.5)),rh=Math.max(2,Math.floor(_reflSize.y*0.5));
@@ -10482,6 +10493,8 @@ const oldShadow=renderer.shadowMap.autoUpdate;
 renderer.getClearColor(_reflClear);const oldAlpha=renderer.getClearAlpha();
 try{
   sea.visible=false;foam.visible=false;shipShadows.visible=false;
+  _reflHidden.length=0;
+  for(let i=0;i<scene.children.length;i++)_hideReflTransparent(scene.children[i]);
   scene.background=null;scene.scale.y=-1;
   renderer.shadowMap.autoUpdate=false;
   renderer.setRenderTarget(reflRT);renderer.setClearColor(0x000000,0);renderer.clear();
@@ -10490,6 +10503,8 @@ try{
   renderer.shadowMap.autoUpdate=oldShadow;renderer.setRenderTarget(null);renderer.setClearColor(_reflClear,oldAlpha);
   scene.scale.y=oldScale;scene.background=oldBg;
   sea.visible=visSea;foam.visible=visFoam;shipShadows.visible=visSh;
+  for(let i=0;i<_reflHidden.length;i++)_reflHidden[i].visible=true;
+  _reflHidden.length=0;
 }
 }
 let lastT=0;

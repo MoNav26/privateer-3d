@@ -16,7 +16,7 @@ A graphics-focused copy of **The Privateer 3D — Build 145 (Step 20)**. The cam
 ### Ocean
 - Reworked water shading with deep/shallow colour drift, crest light, finer animated chop, layered lacy whitecaps, wind streaks, caustic shimmer and soft shoreline surf.
 - **Clear shallows** — in 3D the surface thins over every island's real submerged shelf, revealing the sand and rock beneath it. Moving caustic light networks play on the seabed while surf, foam collars and whitecaps stay opaque; storm water is deliberately murkier.
-- **Planar reflections** — a half-resolution mirrored capture of the scene lets ships, islands, forts and rigging reflect in the surface, rippled by the wave normals. A broad broken sun sheen joins the sharp, distance-faded glitter.
+- **Planar reflections** — a half-resolution mirrored capture of the solid scene lets ships, islands and forts reflect in the surface, rippled by the wave normals. Stars, particle sprites, halos and line effects are filtered out of the mirror so they cannot appear as stray dots. A broad broken sun sheen joins the sharp, distance-faded glitter.
 - Upgraded shore, sea-noise, foam and wake textures at higher resolution.
 - These ocean upgrades apply to the 3D view; the 2.5D view keeps its original art.
 
