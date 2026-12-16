@@ -8070,13 +8070,15 @@ const seaU={
 uTime:{value:0},uAmp:{value:1},uStorm:{value:0},
 uW:{value:WV.map(w=>new THREE.Vector4(w[0],w[1],w[2],w[3]))},uWs:{value:WV.map(w=>w[4])},
 uShore:{value:shoreTex},uShoreM:{value:shoreM},uShal:{value:C('#2fb3b8')},uNoise:{value:seaNoiseTex},uFoamC:{value:C('#eef7ff')},
-uSunDir:{value:new THREE.Vector3(0.5,0.8,-0.3).normalize()},uSunCol:{value:C('#fff4d8')}};
-const seaMat=new THREE.MeshPhysicalMaterial({color:'#0a5068',roughness:0.20,metalness:0.0,envMapIntensity:0.62,specularIntensity:0.22});
+uSunDir:{value:new THREE.Vector3(0.5,0.8,-0.3).normalize()},uSunCol:{value:C('#fff4d8')},
+uReflect:{value:null},uScreenRes:{value:new THREE.Vector2(1,1)},uReflStrength:{value:0.85}};
+const seaMat=new THREE.MeshPhysicalMaterial({color:'#0a5068',roughness:0.20,metalness:0.0,envMapIntensity:0.62,specularIntensity:0.22,transparent:true});
 const SEA_COMMON=`
 uniform float uTime;uniform float uAmp;uniform float uStorm;uniform vec4 uW[4];uniform float uWs[4];
 uniform sampler2D uShore;uniform vec4 uShoreM;uniform vec3 uShal;uniform sampler2D uNoise;uniform vec3 uFoamC;
 uniform vec3 uSunDir;uniform vec3 uSunCol;
 varying vec3 vSeaW;varying float vSeaH;float seaGlint;
+uniform sampler2D uReflect;uniform vec2 uScreenRes;uniform float uReflStrength;vec3 seaReflection=vec3(0.0);float seaSunPath=0.0;
 float seaShore(vec2 p){vec2 uv=(p-uShoreM.xy)/uShoreM.z;if(uv.x<0.0||uv.y<0.0||uv.x>1.0||uv.y>1.0)return 0.0;return texture2D(uShore,uv).r;}
 /* fine ripples: directional wavelets + tileable multi-octave noise slope */
 vec2 sRipple(vec2 p,float t){
@@ -8154,13 +8156,42 @@ float ndh=max(dot(normal,normalize(sunV+viewV)),0.0);
 float sparkle=pow(ndh,1100.0)+pow(ndh,160.0)*0.14;
 float sparkleMask=texture2D(uNoise,vSeaW.xz*0.028+uTime*vec2(0.012,0.007)).b*0.6+texture2D(uNoise,vSeaW.xz*0.061-uTime*0.01).g*0.4;
 float glintFade=1.0-smoothstep(1400.0,4200.0,length(vSeaW-cameraPosition));
-seaGlint=sparkle*smoothstep(0.56,0.90,sparkleMask)*(1.0-seaFoam)*glintFade;}`)
+seaGlint=sparkle*smoothstep(0.56,0.90,sparkleMask)*(1.0-seaFoam)*glintFade;
+/* A broad, broken warm path around the sun, the way Sierra Water's lake
+   catches a low sun on its longer wave faces. Kept well below the sharp
+   glitter so it reads as sheen, not as a second specular lobe. */
+seaSunPath=pow(ndh,26.0)*smoothstep(0.30,0.74,sparkleMask)*(1.0-seaFoam)*glintFade*0.085;
+/* Mirrored surface: the scene (ships, islands, forts) is rendered once more
+   into uReflect with the world flipped below the waterline. The reflected
+   image is already in the same screen space, so rippled normals can offset
+   its lookup directly. This is the planar-reflection idea from Sierra
+   Water, kept to a single pass and the current camera. */
+vec2 seaScreen=gl_FragCoord.xy/uScreenRes;
+vec4 seaMirror=texture2D(uReflect,seaScreen+rg*0.012);
+float seaFres=0.16+0.62*pow(1.0-clamp(dot(normal,viewV),0.0,1.0),2.0);
+seaReflection=seaMirror.rgb*seaMirror.a*seaFres*uReflStrength*(1.0-seaFoam*0.88);}`)
 .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,0.85,seaFoam);')
-.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=uSunCol*seaGlint*1.8;');
+.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=uSunCol*(seaGlint*1.8+seaSunPath)+seaReflection;')
+.replace('#include <dithering_fragment>',`#include <dithering_fragment>
+/* Sierra Water's clear shallows: over the submerged island shelves the sea
+   thins out so the real sand and rock beneath it show through. The mask
+   uses the same baked coastline that decides surf and colour, so the clear
+   water follows every bay instead of a circular pool. */
+{float clearShore=smoothstep(0.28,0.72,shr);
+ float seaAlpha=mix(1.0,0.55+0.16*uStorm,clearShore);
+ /* surf, foam collars and whitecaps stay solid over the bed */
+ gl_FragColor.a*=mix(1.0,seaAlpha,1.0-seaFoam);}`);
 };
 let seaSize=4000;
 function seaGeom(size){const g=new THREE.PlaneGeometry(size,size,SEA.seg,SEA.seg);g.rotateX(-Math.PI/2);return g;}
-const sea=new THREE.Mesh(seaGeom(seaSize),seaMat);sea.frustumCulled=false;sea.receiveShadow=true;scene.add(sea);
+const sea=new THREE.Mesh(seaGeom(seaSize),seaMat);sea.frustumCulled=false;sea.receiveShadow=true;sea.renderOrder=-2;scene.add(sea);
+/* Planar reflection buffer. It is filled after the main view with a mirrored
+   copy of the opaque scene, so the water can see ships and land without a
+   second camera or a texture-matrix projection. */
+const reflRT=new THREE.WebGLRenderTarget(2,2,{type:(renderer.capabilities.isWebGL2&&renderer.extensions.has('EXT_color_buffer_float'))?THREE.HalfFloatType:THREE.UnsignedByteType,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:true,stencilBuffer:false});
+seaU.uReflect.value=reflRT.texture;
+const _seaRes=new THREE.Vector2();
+{const c=renderer.getClearColor(new THREE.Color()),a=renderer.getClearAlpha();renderer.setRenderTarget(reflRT);renderer.setClearColor(0x000000,0);renderer.clear();renderer.setRenderTarget(null);renderer.setClearColor(c,a);}
 function syncSea(t){
 const need=camD*5.2;
 if(need>seaSize*1.05||need<seaSize*0.6){seaSize=Math.ceil(need/400)*400;sea.geometry.dispose();sea.geometry=seaGeom(seaSize);}
@@ -8168,6 +8199,10 @@ const step=seaSize/SEA.seg;
 /* centred ahead of the ship, where the camera sees most water */
 sea.position.set(Math.round(camTX/step)*step,0,Math.round((camTZ-camD*0.9)/step)*step);
 seaU.uTime.value=t;seaU.uAmp.value=waveAmp();seaU.uStorm.value=(weather&&weather.storm)?1:0;
+renderer.getDrawingBufferSize(_seaRes);seaU.uScreenRes.value.copy(_seaRes);
+/* Keep reflections strong in calm weather and leave more of the surface's
+   matte foam visible when a storm is cutting up the sea. */
+seaU.uReflStrength.value=(weather&&weather.storm)?0.58:0.95;
 seaMat.roughness=(weather&&weather.storm)?0.28:0.17;}
 /* The shore map. Each coastline is filled solid, then stamped again at
    growing scale with a faint wash, so the value falls away from every
@@ -8216,14 +8251,16 @@ const PROFILE={
 base:[[1.18,-6],[1.07,-1.6],[1.0,1.5],[0.95,3.3],[0.86,6.4],[0.74,10.4],[0.6,14],[0.45,17.4],[0.3,20.2],[0.15,22.2],[0,23]],
 atoll:[[1.18,-6],[1.07,-1.6],[1.0,1.5],[0.93,3.6],[0.84,6.2],[0.75,7],[0.67,5],[0.6,1.2],[0.54,-2.5],[0.35,-4],[0,-4.5]],
 volcanic:[[1.18,-6],[1.07,-1.6],[1.0,1.5],[0.94,3.4],[0.84,7],[0.7,12],[0.55,17],[0.42,24],[0.3,34],[0.2,44],[0.14,48],[0.09,43],[0,38]]};
+const landU={uTime:{value:0}};
 const landMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.95,metalness:0,envMapIntensity:0.45});
 landMat.onBeforeCompile=function(sh){
+sh.uniforms.uLandTime=landU.uTime;sh.uniforms.uLandNoise={value:seaNoiseTex};
 sh.vertexShader=sh.vertexShader
 .replace('#include <common>','#include <common>\nvarying vec3 vLandW;varying vec3 vLandN;')
 .replace('#include <begin_vertex>','#include <begin_vertex>\nvLandW=(modelMatrix*vec4(transformed,1.0)).xyz;vLandN=normalize(mat3(modelMatrix)*normal);');
 sh.fragmentShader=sh.fragmentShader
 .replace('#include <common>',`#include <common>
-varying vec3 vLandW;varying vec3 vLandN;
+varying vec3 vLandW;varying vec3 vLandN;uniform float uLandTime;uniform sampler2D uLandNoise;
 float lHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float lNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
 return mix(mix(lHash(i),lHash(i+vec2(1,0)),f.x),mix(lHash(i+vec2(0,1)),lHash(i+vec2(1,1)),f.x),f.y);}`)
@@ -8245,7 +8282,18 @@ diffuseColor.rgb=mix(diffuseColor.rgb,cliffCol,cliff*0.72);
 float veg=smoothstep(3.2,5.8,vLandW.y)*(1.0-cliff);
 float lum=dot(diffuseColor.rgb,vec3(0.2126,0.7152,0.0722));
 diffuseColor.rgb=mix(diffuseColor.rgb,vec3(lum)*vec3(0.94,1.0,0.93),veg*0.16);
-diffuseColor.rgb*=mix(0.93,1.06,lNoise(vLandW.xz*0.045+vec2(3.1,7.7)))*veg+ (1.0-veg);`)
+diffuseColor.rgb*=mix(0.93,1.06,lNoise(vLandW.xz*0.045+vec2(3.1,7.7)))*veg+ (1.0-veg);
+/* Light moving through the clear shallows lands in bright networks on the
+   submerged sand. Only the underwater skirt of each island gets them. */
+float underW=1.0-smoothstep(-0.8,0.6,vLandW.y);
+if(underW>0.01){
+  vec2 cfA=vLandW.xz*0.011+vec2(uLandTime*0.018,-uLandTime*0.013);
+  vec2 cfB=vLandW.xz*0.014+vec2(-uLandTime*0.015,uLandTime*0.019);
+  float cf1=texture2D(uLandNoise,cfA).g;
+  float cf2=texture2D(uLandNoise,cfB).b;
+  float caustic=pow(clamp(1.0-abs(cf1-cf2)*2.6,0.0,1.0),3.0);
+  diffuseColor.rgb+=vec3(0.22,0.34,0.29)*caustic*underW*0.85;
+}`)
 .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
 {float wetR=1.0-smoothstep(0.0,1.6,vLandW.y);
 float grR=lNoise(vLandW.xz*0.28);
@@ -8821,6 +8869,7 @@ function disposeIsland(g){scene.remove(g);if(g.userData.buoys){scene.remove(g.us
 g.traverse(o=>{if(o.geometry&&o.geometry!==buoyGeo)o.geometry.dispose();if(o.material&&![landMat,leafMat,propMat,stoneMat,ruinMat,pierMat,fortGunMat,iceMat,lavaMat].includes(o.material))o.material.dispose();});}
 function syncIslands(t,dt){
 leafU.uTime.value=t;leafU.uGust.value=(weather&&weather.storm)?2.4:1;
+landU.uTime.value=t;
 if(islands!==islRef||currentBiome!==islBiome||islMeshes.length!==islands.length){
 for(const m of islMeshes)disposeIsland(m);islMeshes.length=0;
 for(const isl of islands)islMeshes.push(buildIsland(isl));
@@ -10419,6 +10468,30 @@ G3.autoQuality=true;
 G3.post=POST;
 G3.resize=function(){renderer.setPixelRatio(Q.pr);renderer.setSize(W,H,false);glCanvas.style.width=W+'px';glCanvas.style.height=H+'px';POST.resize();};
 G3.setEnabled=function(on){glCanvas.style.display=on?'block':'none';if(on)G3.resize();};
+const _reflSize=new THREE.Vector2(),_reflClear=new THREE.Color();
+/* The mirrored scene is captured after the main frame, so the water reads a
+   reflection one frame behind. That lag is invisible in motion and lets the
+   extra pass reuse the shadow map the main view just updated. */
+function renderPlanarReflection(){
+renderer.getDrawingBufferSize(_reflSize);
+const rw=Math.max(2,Math.floor(_reflSize.x*0.5)),rh=Math.max(2,Math.floor(_reflSize.y*0.5));
+if(reflRT.width!==rw||reflRT.height!==rh)reflRT.setSize(rw,rh);
+const oldBg=scene.background,oldScale=scene.scale.y;
+const visSea=sea.visible,visFoam=foam.visible,visSh=shipShadows.visible;
+const oldShadow=renderer.shadowMap.autoUpdate;
+renderer.getClearColor(_reflClear);const oldAlpha=renderer.getClearAlpha();
+try{
+  sea.visible=false;foam.visible=false;shipShadows.visible=false;
+  scene.background=null;scene.scale.y=-1;
+  renderer.shadowMap.autoUpdate=false;
+  renderer.setRenderTarget(reflRT);renderer.setClearColor(0x000000,0);renderer.clear();
+  renderer.render(scene,camera);
+}finally{
+  renderer.shadowMap.autoUpdate=oldShadow;renderer.setRenderTarget(null);renderer.setClearColor(_reflClear,oldAlpha);
+  scene.scale.y=oldScale;scene.background=oldBg;
+  sea.visible=visSea;foam.visible=visFoam;shipShadows.visible=visSh;
+}
+}
 let lastT=0;
 G3.render=function(time){
 const now=performance.now();watchSpeed(now);
@@ -10427,7 +10500,8 @@ syncLight(time,dt);syncCamera();stars.position.copy(camera.position);
 syncSea(time);syncIslands(time,dt);syncShips(time);syncLamps(time);syncCrew(time,dt);syncGuns(time);syncShots(time);
 syncFloats(time,dt);syncClouds();syncWeather(time,dt);syncCurrents(time);syncBlockade(time);
 syncParticles(time,dt);flushFoam();
-POST.render(scene,camera,time);};
+POST.render(scene,camera,time);
+renderPlanarReflection();};
 /* --- PREVIEW RENDERER ---------------------------------------------------------
    Sailmaker thumbnails use the same ship models, canvas rigs, paint and
    flags as the live 3D view when the player has chosen 3D. One small,

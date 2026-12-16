@@ -1,6 +1,6 @@
 # The Privateer 3D — Build 145 (Step 20)
 
-A graphics-focused copy of **The Privateer 3D — Build 145 (Step 20)**. The campaign, 500 voyages, ships, controls, saves and 2D fallback are preserved; this edition rebuilds the look of the 3D view and adds a tactical AI overhaul, shared pickups, a rebalance pass, a 3D/2.5D view toggle and a 3D-aware, previewed, confirmed Sailmaker while keeping the single-file, offline, no-build-step format.
+A graphics-focused copy of **The Privateer 3D — Build 145 (Step 20)**. The campaign, 500 voyages, ships, controls, saves and 2D fallback are preserved; this edition rebuilds the look of the 3D view and adds a tactical AI overhaul, shared pickups, a rebalance pass, a 3D/2.5D view toggle, a 3D-aware, previewed, confirmed Sailmaker and a Sierra Water-inspired ocean pass while keeping the single-file, offline, no-build-step format.
 
 **▶ Play in your browser:** https://monav26.github.io/privateer-3d/
 
@@ -15,8 +15,12 @@ A graphics-focused copy of **The Privateer 3D — Build 145 (Step 20)**. The cam
 
 ### Ocean
 - Reworked water shading with deep/shallow colour drift, crest light, finer animated chop, layered lacy whitecaps, wind streaks, caustic shimmer and soft shoreline surf.
-- The old broad white glare has been replaced with sharp, distance-faded sun glitter, while the sky reflection keeps the water feeling deep and alive.
+- **Clear shallows** — in 3D the surface thins over every island's real submerged shelf, revealing the sand and rock beneath it. Moving caustic light networks play on the seabed while surf, foam collars and whitecaps stay opaque; storm water is deliberately murkier.
+- **Planar reflections** — a half-resolution mirrored capture of the scene lets ships, islands, forts and rigging reflect in the surface, rippled by the wave normals. A broad broken sun sheen joins the sharp, distance-faded glitter.
 - Upgraded shore, sea-noise, foam and wake textures at higher resolution.
+- These ocean upgrades apply to the 3D view; the 2.5D view keeps its original art.
+
+![Clear shallows, caustic-lit seabed and reflected ships in the 3D ocean](screenshots/ocean-shallows.png)
 
 ### Sky, weather and lighting
 - Procedural cloud/halo sky used for PBR reflections, with high-resolution cumulus sprites that have noise-eroded edges and softer shading (shared with the 2D fallback).
@@ -123,3 +127,5 @@ Open [index.html](index.html) in a modern desktop or mobile browser (Chrome, Edg
 ## Credits
 
 Based on **The Privateer 3D** by monav26 ([original repository](https://github.com/monav26/privateer-3d)). This copy adds the enhanced rendering and art pipeline on top of Build 145 (Step 20).
+
+- **Sierra Water** by Rehan — reference and MIT-licensed shader inspiration for the clear-water shallows, seabed caustics, planar reflection and sun sheen ([project](https://patch.gg/rehan/sierra-water)). No Sierra Water art, audio, terrain or scene data is included; see [CREDITS.md](CREDITS.md) for the license notice.
