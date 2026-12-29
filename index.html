@@ -1498,8 +1498,9 @@ if(!use3DView())return;
 camView=(camView+1)%CAM_VIEWS.length;
 lookYaw=lookYawT=0;
 lookPitch=lookPitchT=(camView===2?-0.22:(camView===1?-0.30:-0.26));
-viewToast=camView===0?'OVERHEAD VIEW':(CAM_VIEWS[camView]+' VIEW — Move mouse to look · Click to fire');
+viewToast=camView===0?'OVERHEAD VIEW':(CAM_VIEWS[camView]+' VIEW — '+(touchActive?'Drag to look · Tap FIRE':'Move mouse to look · Click to fire'));
 viewToastT=performance.now()+2600;
+if(typeof touch!=='undefined')touch.lookId=-1;
 if(camView!==0){sailTarget=null;hoverKey=null;}
 try{if(Snd&&typeof Snd.click==='function')Snd.click();else if(Snd&&typeof Snd.coin==='function'&&Snd.ctx){}}catch(_){}}
 function fireOnShip(charge){
@@ -1933,6 +1934,12 @@ toggles:{x:railX,y:railY,r:U*1.2}};
 HUD.pause.y=GAP*1.2+R_UTIL;
 HUD.pause.x=railX-MAP-GAP-R_UTIL;
 HUD.view={x:HUD.pause.x-HUD.pause.r*2-GAP*0.85,y:HUD.pause.y,r:R_UTIL};
+/* On narrow portrait screens the centered objective/hint banners span the top
+   edge; tuck Pause and View neatly beneath them on the left side. */
+if(W<640){
+const pR=Math.max(R_UTIL,HUD_MIN_TOUCH),pY=Math.max(U*1.9+U*3.1+GAP*1.2+pR,hs(116));
+HUD.pause.x=GAP*1.3+pR;HUD.pause.y=pY;HUD.pause.r=pR;
+HUD.view.x=HUD.pause.x+pR*2+GAP*0.85;HUD.view.y=pY;HUD.view.r=pR;}
 /* OARS and AUTO-AIM are real entries now. They were drawn on the rail
    from local variables while the layout table held only an anonymous
    'toggles' anchor that the tap test explicitly skipped -- so both
@@ -2852,7 +2859,7 @@ if(idx>=0){usingPointer=false;lastInputPad=false;menuFocus=idx;applyFocusRing();
 });
 /* ============ INPUT ============ */
 const input={throttle:0,steer:0,fire:{active:false,pressTime:0},ammo:{value:0},auto:{enabled:false},oars:{enabled:false}};
-const touch={joyId:-1,joyBase:{x:0,y:0},joyVec:{x:0,y:0},fireId:-1,joyActive:false};
+const touch={joyId:-1,joyBase:{x:0,y:0},joyVec:{x:0,y:0},fireId:-1,joyActive:false,lookId:-1,lookStart:{x:0,y:0},lookBaseYaw:0,lookBasePitch:0};
 /* Touch controls appear automatically on first touch and hide again on
    real mouse input, so hybrid laptops behave correctly and nobody has
    to find a settings toggle. Replaces the old manual touchMode flag,
@@ -3083,7 +3090,7 @@ function touchZone(x,y){return hudHit(x,y);}
 function overReservedHUD(x,y){
 /* Now derived from the layout table like everything else — it used to
    hardcode the old rectangular minimap bounds, which no longer exist. */
-for(const k of ['minimap','compass','aim','oars']){
+for(const k of ['minimap','compass','aim','oars','pause','view']){
 const b=HUD[k];
 if(b&&Math.hypot(x-b.x,y-b.y)<b.r+hs(10))return true;}
 return false;}
@@ -3115,17 +3122,31 @@ else if(z==='aim')input.auto.enabled=!input.auto.enabled;
 /* The stick lives on whichever HALF of the screen it has been moved to
    in EDIT CONTROLS. It used to answer to the left half only, so a stick
    dragged to the right side moved nothing but its faint ring. */
+else if(camView!==0&&use3DView()){
+const nearJoy=typeof JOY_HOME!=='undefined'&&JOY_HOME&&Math.hypot(x-JOY_HOME.x,y-JOY_HOME.y)<hs(105);
+if((nearJoy||(joyHalf(x)&&y>H*0.58))&&!overReservedHUD(x,y)&&touch.joyId===-1){
+touch.joyId=t.identifier;touch.joyBase={x,y};touch.joyVec={x:0,y:0};touch.joyActive=true;}
+else if(!overReservedHUD(x,y)&&touch.lookId===-1){
+touch.lookId=t.identifier;touch.lookStart={x,y};touch.lookBaseYaw=lookYawT;touch.lookBasePitch=lookPitchT;}}
 else if(joyHalf(x)&&!overReservedHUD(x,y)&&touch.joyId===-1){
 touch.joyId=t.identifier;touch.joyBase={x,y};touch.joyVec={x:0,y:0};touch.joyActive=true;}
 else continue;}},{passive:false});
 canvas.addEventListener('touchmove',e=>{e.preventDefault();
-for(const t of e.changedTouches){if(t.identifier===touch.joyId){
+for(const t of e.changedTouches){
+if(t.identifier===touch.joyId){
 let dx=t.clientX-touch.joyBase.x,dy=t.clientY-touch.joyBase.y;const R=hs(60),m=Math.hypot(dx,dy);
-if(m>R){dx*=R/m;dy*=R/m;}touch.joyVec={x:dx/R,y:dy/R};}}},{passive:false});
+if(m>R){dx*=R/m;dy*=R/m;}touch.joyVec={x:dx/R,y:dy/R};}
+else if(t.identifier===touch.lookId&&camView!==0&&use3DView()){
+const dx=t.clientX-touch.lookStart.x,dy=t.clientY-touch.lookStart.y;
+const base=Math.max(240,Math.min(W,H));
+const maxY=(camView===1?2.05:2.55);
+lookYawT=clamp(touch.lookBaseYaw-dx*(3.2/base),-maxY,maxY);
+lookPitchT=clamp(touch.lookBasePitch-dy*(1.65/base),-0.68,0.62);}}},{passive:false});
 function touchEnd(e){for(const t of e.changedTouches){
 if(t.identifier===touch.joyId){touch.joyId=-1;touch.joyActive=false;touch.joyVec={x:0,y:0};}
+if(t.identifier===touch.lookId){touch.lookId=-1;}
 if(t.identifier===touch.fireId){touch.fireId=-1;
-if(input.fire.active){if(player&&player.cooldown<=0)player.fireBroadside(clamp(0.4+(performance.now()-input.fire.pressTime)/600,0.4,1.0),input.ammo.value);input.fire.active=false;}}}}
+if(input.fire.active){if(player&&player.cooldown<=0){const ch=clamp(0.4+(performance.now()-input.fire.pressTime)/600,0.4,1.0);if(camView!==0&&use3DView())fireOnShip(ch);else player.fireBroadside(ch,input.ammo.value);}input.fire.active=false;}}}}
 canvas.addEventListener('touchend',touchEnd);
 canvas.addEventListener('touchcancel',touchEnd);
 function drawTouchControls(){
@@ -6306,9 +6327,9 @@ ctx.quadraticCurveTo(B.x,ey+eh*1.45,B.x-ew,ey);ctx.closePath();ctx.stroke();
 ctx.beginPath();ctx.arc(B.x,ey,r*0.20,0,Math.PI*2);ctx.stroke();
 ctx.fillStyle='#f3e6c4';ctx.beginPath();ctx.arc(B.x,ey,r*0.09,0,Math.PI*2);ctx.fill();
 ctx.fillStyle='#1f160e';ctx.beginPath();ctx.arc(B.x-r*0.04,ey-r*0.04,r*0.03,0,Math.PI*2);ctx.fill();
-ctx.fillStyle='rgba(243,230,196,0.92)';ctx.font='800 '+Math.round(r*0.36)+'px '+FONT_UI;
+ctx.fillStyle='rgba(243,230,196,0.92)';ctx.font='800 '+Math.round(r*(touchActive?0.28:0.36))+'px '+FONT_UI;
 ctx.textAlign='center';ctx.textBaseline='middle';
-ctx.fillText(keyLabel(BINDS.key.view),B.x,B.y+r*0.54);
+ctx.fillText(touchActive?'VIEW':keyLabel(BINDS.key.view),B.x,B.y+r*0.54);
 ctx.restore();}
 function drawOnShipOverlay(time){
 if(!use3DView())return;
@@ -6327,18 +6348,21 @@ ctx.strokeStyle='#ffd54f';ctx.lineWidth=hs(3);ctx.lineCap='round';
 ctx.beginPath();ctx.arc(cx,cy,rr+hs(6),-Math.PI/2,-Math.PI/2+ch*Math.PI*2);ctx.stroke();}
 /* Compact bearing hint for port/starboard broadside */
 const lbl=lookYaw>0.35?'PORT BROADSIDE':(lookYaw<-0.35?'STARBOARD BROADSIDE':CAM_VIEWS[camView]);
-const pw=hs(168),ph=hs(24),px=cx-pw/2,py=H-hs(36);
+const fsz=W<520?hs(10):hs(11);
+ctx.font='700 '+fsz+'px '+FONT_UI;
+const pw=Math.min(W-hs(32),Math.max(hs(130),ctx.measureText(lbl).width+hs(28))),ph=hs(24),px=cx-pw/2,py=(W<H)?(cy+rr+hs(18)):(H-hs(42));
 ctx.fillStyle='rgba(22,15,9,0.74)';ctx.strokeStyle='rgba(212,160,23,0.68)';ctx.lineWidth=hs(1.2);
 ctx.beginPath();if(ctx.roundRect)ctx.roundRect(px,py,pw,ph,hs(6));else ctx.rect(px,py,pw,ph);ctx.fill();ctx.stroke();
-ctx.fillStyle='#f3e6c4';ctx.font='700 '+hs(11)+'px '+FONT_UI;ctx.textAlign='center';ctx.textBaseline='middle';
+ctx.fillStyle='#f3e6c4';ctx.textAlign='center';ctx.textBaseline='middle';
 ctx.fillText(lbl,cx,py+ph/2+0.5);
 ctx.restore();}
 if(viewToast&&now<viewToastT){
 const fade=clamp((viewToastT-now)/450,0,1);
 ctx.save();ctx.globalAlpha=fade;
-const ty=hs(76);
-ctx.font='700 '+hs(12)+'px '+FONT_UI;
-const tw=Math.min(W-hs(40),ctx.measureText(viewToast).width+hs(28)),th=hs(26);
+const ty=Math.max(hs(76),HUD.pause?(HUD.pause.y+HUD.pause.r+hs(W<640?22:18)):hs(76));
+let tfs=hs(12);ctx.font='700 '+tfs+'px '+FONT_UI;
+while(tfs>9&&ctx.measureText(viewToast).width+hs(28)>W-hs(24)){tfs-=0.5;ctx.font='700 '+tfs+'px '+FONT_UI;}
+const tw=Math.min(W-hs(20),ctx.measureText(viewToast).width+hs(28)),th=Math.max(hs(24),tfs*2.1);
 ctx.fillStyle='rgba(22,15,9,0.82)';ctx.strokeStyle='rgba(212,160,23,0.75)';ctx.lineWidth=hs(1.2);
 ctx.beginPath();if(ctx.roundRect)ctx.roundRect(W/2-tw/2,ty-th/2,tw,th,hs(6));else ctx.rect(W/2-tw/2,ty-th/2,tw,th);ctx.fill();ctx.stroke();
 ctx.fillStyle='#f3e6c4';ctx.textAlign='center';ctx.textBaseline='middle';
@@ -11011,7 +11035,9 @@ const pitch=clamp(lookPitch+_camFwd.y*0.35,-0.85,0.85);
 const cp=Math.cos(pitch),sp=Math.sin(pitch);
 _camDir.set(Math.cos(totalYaw)*cp,sp,-Math.sin(totalYaw)*cp);
 camera.position.copy(_camEye);
-camera.fov=(camView===1?64:60);camera.near=0.6;camera.far=12000;camera.aspect=W/Math.max(1,H);
+const asp=W/Math.max(1,H),baseFov=(camView===1?64:60);
+camera.fov=asp<1.15?clamp(baseFov*(1.15/Math.max(0.54,asp))*0.82,baseFov,92):baseFov;
+camera.near=0.6;camera.far=12000;camera.aspect=asp;
 camera.lookAt(_camEye.x+_camDir.x*100,_camEye.y+_camDir.y*100,_camEye.z+_camDir.z*100);
 camera.updateProjectionMatrix();camera.updateMatrixWorld();
 /* horizon sky dome, stars & generous sea haze */
