@@ -1497,7 +1497,7 @@ function cycleCamView(){
 if(!use3DView())return;
 camView=(camView+1)%CAM_VIEWS.length;
 lookYaw=lookYawT=0;
-lookPitch=lookPitchT=(camView===2?-0.22:(camView===1?-0.08:-0.05));
+lookPitch=lookPitchT=(camView===2?-0.22:(camView===1?-0.30:-0.26));
 viewToast=camView===0?'OVERHEAD VIEW':(CAM_VIEWS[camView]+' VIEW — Move mouse to look · Click to fire');
 viewToastT=performance.now()+2600;
 if(camView!==0){sailTarget=null;hoverKey=null;}
@@ -3066,7 +3066,7 @@ if(gameState!==STATE.PLAYING){hoverKey=null;canvas.style.cursor='default';return
 if(camView!==0&&use3DView()&&!showHelp){
 const nx=(e.clientX/Math.max(1,W))*2-1,ny=(e.clientY/Math.max(1,H))*2-1;
 lookYawT=-nx*2.55;
-lookPitchT=clamp(-ny*0.58-(camView===2?0.22:(camView===1?0.08:0.05)),-0.62,0.62);}
+lookPitchT=clamp(-ny*0.58-(camView===2?0.22:(camView===1?0.30:0.26)),-0.68,0.62);}
 hoverKey=hudHit(e.clientX,e.clientY);
 canvas.style.cursor=hoverKey?'pointer':'crosshair';});
 canvas.addEventListener('mouseleave',()=>{hoverKey=null;input.fire.active=false;mousePos.valid=false;});
@@ -9211,76 +9211,86 @@ for(let hh=0.6;hh<18;hh+=0.95)g.fillStyle='rgba(215,215,215,0.55)',g.fillRect(0,
 g.fillStyle='#8a8a8a';g.fillRect(0,Y(4.7),w,Y(3.3)-Y(4.7));g.fillRect(0,Y(11.2),w,Y(10.6)-Y(11.2));
 g.fillStyle='#d0d0d0';g.fillRect(0,Y(15.4),w,Y(10.6)-Y(15.4));});
 hullRoughTex.colorSpace=THREE.NoColorSpace;
-const deckTex=canvasTex(512,512,(g,w,h)=>{g.scale(2,2);w=256;h=256;g.fillStyle='#5a3d20';g.fillRect(0,0,w,h);
+const deckTex=canvasTex(1024,1024,(g,w,h)=>{g.scale(4,4);w=256;h=256;g.fillStyle='#4a3118';g.fillRect(0,0,w,h);
 const ph=16;
-for(let row=0;row*ph<h;row++){const y=row*ph,s=0.86+pseudo(row*3.7)*0.26;
-const r=Math.round(166*s),gr=Math.round(120*s),bl=Math.round(72*s);
-g.fillStyle=`rgb(${r},${gr},${bl})`;g.fillRect(0,y+1.2,w,ph-2.4);
-/* sun-bleached, salt-scoured plank edges and long grain runs */
-g.fillStyle='rgba(255,230,188,0.11)';g.fillRect(0,y+1.4,w,1.2);
-g.fillStyle='rgba(28,16,8,0.28)';g.fillRect(0,y+ph-2.4,w,1.6);
-for(let k=0;k<11;k++){const gy=y+2.4+pseudo(row*2.3+k*3.1)*11.3,gl=22+pseudo(row*1.7+k*5.3)*95;
-g.fillStyle=k%3===0?'rgba(255,232,190,0.08)':'rgba(64,38,16,0.10)';
-g.fillRect(pseudo(row*4.1+k*7.3)*w,gy,gl,0.9);}
-g.fillStyle='rgba(24,14,6,0.55)';g.fillRect(0,y+0.2,w,1.2);
-const bx=((row*0.37)%1)*w;g.fillStyle='rgba(25,14,7,0.55)';g.fillRect(bx,y+1.2,1.5,ph-2.4);
-/* four treenails at each butt joint, each with a darker iron centre */
-for(const ny of [y+4.2,y+ph-5.4])for(const nx of [bx+4,bx+8.5,w*0.5+((row*0.23)%1)*w*0.4]){
-g.fillStyle='rgba(26,15,8,0.58)';g.fillRect(nx-1.4,ny-1.4,2.8,2.8);
-g.fillStyle='rgba(228,204,164,0.35)';g.fillRect(nx-0.8,ny-0.9,1,1);}
-if(pseudo(row*9.3)>0.62){const kx=20+pseudo(row*5.1)*w*0.75,ky=y+5+pseudo(row*2.7)*5;
-g.fillStyle='rgba(54,32,14,0.35)';g.beginPath();g.ellipse(kx,ky,3,1.8,0,0,TAU);g.fill();
-g.fillStyle='rgba(142,100,58,0.3)';g.beginPath();g.ellipse(kx,ky,1.3,0.8,0,0,TAU);g.fill();}}
-/* scattered salt bloom, tar drops, damp patches */
-for(let i=0;i<180;i++){const px=pseudo(i*7.3)*w,py=pseudo(i*3.1)*h;g.fillStyle=i%3===0?'rgba(240,228,204,0.08)':'rgba(30,18,9,0.10)';
-g.fillRect(px,py,2+pseudo(i*2.1)*10,1+pseudo(i*4.3)*3);}
-{const wet=g.createRadialGradient(w*0.18,h*0.82,2,w*0.18,h*0.82,w*0.3);wet.addColorStop(0,'rgba(24,22,18,0.22)');wet.addColorStop(1,'rgba(24,22,18,0)');g.fillStyle=wet;g.fillRect(0,0,w,h);}
+for(let row=0;row*ph<h;row++){const y=row*ph,s=0.84+pseudo(row*3.7)*0.28;
+const r=Math.round(168*s),gr=Math.round(121*s),bl=Math.round(72*s);
+g.fillStyle=`rgb(${r},${gr},${bl})`;g.fillRect(0,y+1.1,w,ph-2.2);
+/* sun-bleached beveled edges + layered wood-grain fibers */
+g.fillStyle='rgba(255,232,192,0.14)';g.fillRect(0,y+1.2,w,1.1);
+g.fillStyle='rgba(24,13,6,0.32)';g.fillRect(0,y+ph-2.2,w,1.3);
+for(let k=0;k<18;k++){const gy=y+2.0+pseudo(row*2.3+k*3.1)*12.0,gl=18+pseudo(row*1.7+k*5.3)*120;
+g.fillStyle=k%3===0?'rgba(255,236,196,0.085)':'rgba(58,34,14,0.105)';
+g.fillRect(pseudo(row*4.1+k*7.3)*w,gy,gl,0.65);}
+g.fillStyle='rgba(20,12,5,0.65)';g.fillRect(0,y+0.1,w,1.15);
+const bx=((row*0.37)%1)*w;g.fillStyle='rgba(20,12,5,0.65)';g.fillRect(bx,y+1.1,1.3,ph-2.2);
+/* paired wooden treenail bungs with iron center pins */
+for(const ny of [y+4.2,y+ph-5.2])for(const nx of [bx+3.8,bx+8.2,w*0.5+((row*0.23)%1)*w*0.4]){
+g.fillStyle='rgba(26,15,8,0.62)';g.beginPath();g.arc(nx,ny,1.35,0,TAU);g.fill();
+g.fillStyle='rgba(222,194,148,0.42)';g.beginPath();g.arc(nx-0.25,ny-0.25,0.75,0,TAU);g.fill();
+g.fillStyle='rgba(36,24,16,0.7)';g.fillRect(nx-0.25,ny-0.25,0.5,0.5);}
+if(pseudo(row*9.3)>0.58){const kx=20+pseudo(row*5.1)*w*0.75,ky=y+5+pseudo(row*2.7)*5.5;
+g.fillStyle='rgba(52,30,12,0.38)';g.beginPath();g.ellipse(kx,ky,3.2,1.9,0,0,TAU);g.fill();
+g.fillStyle='rgba(148,104,58,0.34)';g.beginPath();g.ellipse(kx,ky,1.4,0.8,0,0,TAU);g.fill();}}
+/* salt bloom, tar specks & saltwater damp patches */
+for(let i=0;i<260;i++){const px=pseudo(i*7.3)*w,py=pseudo(i*3.1)*h;g.fillStyle=i%3===0?'rgba(244,234,212,0.07)':'rgba(26,15,7,0.09)';
+g.fillRect(px,py,1.5+pseudo(i*2.1)*9,0.8+pseudo(i*4.3)*2.2);}
+{const wet=g.createRadialGradient(w*0.22,h*0.78,2,w*0.22,h*0.78,w*0.32);wet.addColorStop(0,'rgba(22,18,14,0.22)');wet.addColorStop(1,'rgba(22,18,14,0)');g.fillStyle=wet;g.fillRect(0,0,w,h);}
 },true);
-const deckBumpTex=canvasTex(512,512,(g,w,h)=>{g.scale(2,2);w=256;h=256;g.fillStyle='#505050';g.fillRect(0,0,w,h);
-for(let y=0;y<h;y+=16){const v=Math.round(176+pseudo(y*0.37)*58);g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(0,y+1.5,w,13.5);
-g.fillStyle='rgba(255,255,255,0.28)';g.fillRect(0,y+2,w,1.2);
-g.fillStyle='rgba(0,0,0,0.32)';g.fillRect(0,y+16,w,2.2);
-for(let k=0;k<8;k++){g.fillStyle='rgba(40,40,40,0.28)';g.fillRect(pseudo(y*0.7+k*3.1)*w,y+3+pseudo(y*0.3+k*5.3)*11,18+pseudo(k+y)*70,1);}
-for(const nx of [6,w*0.43,w*0.81])for(const ny of [y+4,y+12]){g.fillStyle='rgba(30,30,30,0.55)';g.fillRect(nx,ny,2,2);}}
+const deckBumpTex=canvasTex(1024,1024,(g,w,h)=>{g.scale(4,4);w=256;h=256;g.fillStyle='#444444';g.fillRect(0,0,w,h);
+for(let y=0;y<h;y+=16){const v=Math.round(180+pseudo(y*0.37)*55);g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(0,y+1.3,w,13.6);
+g.fillStyle='rgba(255,255,255,0.30)';g.fillRect(0,y+1.6,w,1.0);
+g.fillStyle='rgba(0,0,0,0.42)';g.fillRect(0,y+15.7,w,2.0);
+const bx=((Math.round(y/16)*0.37)%1)*w;g.fillStyle='#303030';g.fillRect(bx,y+1,1.5,14.5);
+for(let k=0;k<12;k++){g.fillStyle='rgba(40,40,40,0.22)';g.fillRect(pseudo(y*0.7+k*3.1)*w,y+2.5+pseudo(y*0.3+k*5.3)*11,16+pseudo(k+y)*75,0.7);}
+for(const nx of [bx+3.8,bx+8.2,w*0.5+((Math.round(y/16)*0.23)%1)*w*0.4])for(const ny of [y+4.2,y+10.8]){g.fillStyle='rgba(28,28,28,0.6)';g.fillRect(nx-1,ny-1,2,2);}}
 },true);
 deckBumpTex.colorSpace=THREE.NoColorSpace;
-const deckMat=new THREE.MeshStandardMaterial({map:deckTex,bumpMap:deckBumpTex,bumpScale:0.30,roughness:0.78,envMapIntensity:0.55,side:THREE.DoubleSide});
-const sailTex=canvasTex(512,512,(g,w,h)=>{g.scale(2,2);w=256;h=256;g.fillStyle='#f9f5ec';g.fillRect(0,0,w,h);
-/* tight canvas weave: fine warp and weft threads with subtle slubs */
-for(let i=0;i<w;i+=2.2){g.fillStyle=i%4<2?'rgba(120,100,70,0.05)':'rgba(255,255,255,0.04)';g.fillRect(i,0,1,h);}
-for(let i=0;i<h;i+=2.6){g.fillStyle=i%5<2?'rgba(120,100,70,0.04)':'rgba(255,255,255,0.035)';g.fillRect(0,i,w,1);}
-for(let i=0;i<60;i++){g.fillStyle='rgba(120,98,64,0.06)';g.fillRect(pseudo(i*2.3)*w,pseudo(i*4.7)*h,25+pseudo(i)*70,0.8);}
-/* cloth seams with twin rows of stitching and eyes at the reef bands */
-for(const x of [2,86,170,254]){g.fillStyle='rgba(120,98,66,0.30)';g.fillRect(x-1.5,0,3,h);
-g.fillStyle='rgba(255,252,242,0.18)';g.fillRect(x+1.5,0,1,h);
-for(let y=4;y<h;y+=5){g.fillStyle='rgba(88,68,42,0.35)';g.fillRect(x-3,y,6,1);}}
+const deckRoughTex=canvasTex(512,512,(g,w,h)=>{g.scale(2,2);w=256;h=256;g.fillStyle='#b8b8b8';g.fillRect(0,0,w,h);
+for(let y=0;y<h;y+=16){const v=Math.round(166+pseudo(y*0.53)*32);g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(0,y+1.4,w,13.2);
+g.fillStyle='#f2f2f2';g.fillRect(0,y,w,1.4);}
+{const wet=g.createRadialGradient(w*0.22,h*0.78,4,w*0.22,h*0.78,w*0.34);wet.addColorStop(0,'rgba(92,92,92,0.7)');wet.addColorStop(1,'rgba(92,92,92,0)');g.fillStyle=wet;g.fillRect(0,0,w,h);}
+},true);
+deckRoughTex.colorSpace=THREE.NoColorSpace;
+const deckMat=new THREE.MeshStandardMaterial({map:deckTex,bumpMap:deckBumpTex,bumpScale:0.36,roughnessMap:deckRoughTex,roughness:1.0,envMapIntensity:0.62,side:THREE.DoubleSide});
+const sailTex=canvasTex(1024,1024,(g,w,h)=>{g.scale(4,4);w=256;h=256;g.fillStyle='#f9f5ec';g.fillRect(0,0,w,h);
+/* tight linen canvas weave */
+for(let i=0;i<w;i+=1.5){g.fillStyle=i%3<1.5?'rgba(120,100,70,0.045)':'rgba(255,255,255,0.04)';g.fillRect(i,0,0.8,h);}
+for(let i=0;i<h;i+=1.8){g.fillStyle=i%3.6<1.8?'rgba(120,100,70,0.038)':'rgba(255,255,255,0.032)';g.fillRect(0,i,w,0.8);}
+for(let i=0;i<90;i++){g.fillStyle='rgba(120,98,64,0.05)';g.fillRect(pseudo(i*2.3)*w,pseudo(i*4.7)*h,20+pseudo(i)*75,0.65);}
+/* cloth panels with twin stitching + iron cringle grommets */
+for(const x of [2,64,128,192,254]){g.fillStyle='rgba(120,98,66,0.28)';g.fillRect(x-1.2,0,2.4,h);
+g.fillStyle='rgba(255,252,242,0.18)';g.fillRect(x+1.2,0,0.9,h);
+for(let y=4;y<h;y+=4.5){g.fillStyle='rgba(88,68,42,0.34)';g.fillRect(x-2.6,y,5.2,0.8);}}
 for(const y of [58,118]){g.fillStyle='rgba(114,92,60,0.34)';g.fillRect(0,y-2,w,4);
-g.fillStyle='rgba(255,252,242,0.16)';g.fillRect(0,y+2,w,1);
-for(let x=5;x<w;x+=9){g.fillStyle='rgba(86,66,38,0.45)';g.fillRect(x,y-3,2.5,7);}
-for(let x=16;x<w;x+=32){g.fillStyle='rgba(72,54,30,0.55)';g.fillRect(x-1.5,y-4.5,3,10);}}
-/* hand-sewn repair patches of slightly different canvas */
+g.fillStyle='rgba(255,252,242,0.18)';g.fillRect(0,y+2,w,1);
+for(let x=5;x<w;x+=9){g.fillStyle='rgba(86,66,38,0.45)';g.fillRect(x,y-3,2.2,6.5);
+/* tied reef-point tails */
+g.strokeStyle='rgba(92,74,48,0.35)';g.lineWidth=0.9;g.beginPath();g.moveTo(x+1,y+3.5);g.lineTo(x+1.5+(pseudo(x+y)-0.5)*2,y+9.5);g.stroke();}
+for(let x=16;x<w;x+=32){g.fillStyle='rgba(72,54,30,0.58)';g.fillRect(x-1.4,y-4,2.8,9);}}
+/* reinforced hand-sewn repair patches */
 for(const [px,py,pw,ph,tone] of [[34,154,34,22,'214,200,172'],[176,198,30,20,'196,182,152'],[92,32,26,18,'224,212,188']]){
 g.fillStyle=`rgba(${tone},0.40)`;g.fillRect(px,py,pw,ph);
 g.strokeStyle='rgba(92,72,46,0.42)';g.lineWidth=1;g.setLineDash([2,2]);g.strokeRect(px+1.5,py+1.5,pw-3,ph-3);g.setLineDash([]);
-for(let sx=px+4;sx<px+pw-3;sx+=5){g.fillStyle='rgba(80,60,36,0.28)';g.fillRect(sx,py+2,1,ph-4);}}
-/* bolt-rope border */
-g.strokeStyle='rgba(102,82,54,0.50)';g.lineWidth=4;g.strokeRect(2,2,w-4,h-4);
-g.strokeStyle='rgba(255,250,236,0.20)';g.lineWidth=1;g.strokeRect(4.5,4.5,w-9,h-9);
-/* water stains, sun-faded patches and salt tide marks near the foot */
-for(let i=0;i<58;i++){const sx=pseudo(i*7.1)*w,sy=120+pseudo(i*3.7)*h*0.48,cw=8+pseudo(i)*36,ch=4+pseudo(i*2.9)*14;
-g.fillStyle=i%3===0?'rgba(132,106,68,0.055)':'rgba(168,144,106,0.045)';g.fillRect(sx,sy,cw,ch);}
-{const damp=g.createLinearGradient(0,h*0.55,0,h);damp.addColorStop(0,'rgba(90,70,40,0)');damp.addColorStop(1,'rgba(90,70,40,0.20)');g.fillStyle=damp;g.fillRect(0,h*0.55,w,h*0.45);}
-{const sun=g.createLinearGradient(0,0,0,h*0.5);sun.addColorStop(0,'rgba(255,255,255,0.10)');sun.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=sun;g.fillRect(0,0,w,h*0.5);}
+for(let sx=px+4;sx<px+pw-3;sx+=4.5){g.fillStyle='rgba(80,60,36,0.26)';g.fillRect(sx,py+2,0.9,ph-4);}}
+/* stitched bolt-rope border & brass corner cringles */
+g.strokeStyle='rgba(96,76,48,0.54)';g.lineWidth=4;g.strokeRect(2,2,w-4,h-4);
+g.strokeStyle='rgba(255,250,236,0.22)';g.lineWidth=1;g.strokeRect(4.5,4.5,w-9,h-9);
+for(const [cx,cy] of [[8,8],[w-8,8],[8,h-8],[w-8,h-8]]){g.strokeStyle='#3a3228';g.lineWidth=1.8;g.beginPath();g.arc(cx,cy,3.5,0,TAU);g.stroke();}
+for(let i=0;i<72;i++){const sx=pseudo(i*7.1)*w,sy=115+pseudo(i*3.7)*h*0.5,cw=8+pseudo(i)*38,ch=4+pseudo(i*2.9)*14;
+g.fillStyle=i%3===0?'rgba(132,106,68,0.05)':'rgba(168,144,106,0.042)';g.fillRect(sx,sy,cw,ch);}
+{const damp=g.createLinearGradient(0,h*0.55,0,h);damp.addColorStop(0,'rgba(90,70,40,0)');damp.addColorStop(1,'rgba(90,70,40,0.22)');g.fillStyle=damp;g.fillRect(0,h*0.55,w,h*0.45);}
+{const sun=g.createLinearGradient(0,0,0,h*0.5);sun.addColorStop(0,'rgba(255,255,255,0.11)');sun.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=sun;g.fillRect(0,0,w,h*0.5);}
 });
-const sailBumpTex=canvasTex(512,512,(g,w,h)=>{g.scale(2,2);w=256;h=256;g.fillStyle='#b2b2b2';g.fillRect(0,0,w,h);
-for(let i=0;i<w;i+=2.2){g.fillStyle=i%4<2?'rgba(0,0,0,0.10)':'rgba(255,255,255,0.08)';g.fillRect(i,0,1,h);}
-for(let i=0;i<h;i+=2.6){g.fillStyle=i%5<2?'rgba(0,0,0,0.08)':'rgba(255,255,255,0.07)';g.fillRect(0,i,w,1);}
-for(const x of [2,86,170,254]){g.fillStyle='rgba(60,60,60,0.35)';g.fillRect(x-1.5,0,3,h);for(let y=4;y<h;y+=5){g.fillStyle='rgba(245,245,245,0.35)';g.fillRect(x-3,y,6,1);}}
-for(const y of [58,118]){g.fillStyle='rgba(255,255,255,0.26)';g.fillRect(0,y-2.5,w,5);g.fillStyle='rgba(40,40,40,0.35)';g.fillRect(0,y+2.5,w,1.4);
-for(let x=5;x<w;x+=9){g.fillStyle='rgba(250,250,250,0.42)';g.fillRect(x,y-3,2.5,7);}}
-for(const [px,py,pw,ph] of [[34,154,34,22],[176,198,30,20],[92,32,26,18]]){g.fillStyle='rgba(230,230,230,0.25)';g.fillRect(px,py,pw,ph);
-g.strokeStyle='rgba(70,70,70,0.45)';g.lineWidth=1.2;g.strokeRect(px+1.5,py+1.5,pw-3,ph-3);}
-g.strokeStyle='rgba(240,240,240,0.45)';g.lineWidth=4;g.strokeRect(2,2,w-4,h-4);});
+const sailBumpTex=canvasTex(1024,1024,(g,w,h)=>{g.scale(4,4);w=256;h=256;g.fillStyle='#b2b2b2';g.fillRect(0,0,w,h);
+for(let i=0;i<w;i+=1.5){g.fillStyle=i%3<1.5?'rgba(0,0,0,0.09)':'rgba(255,255,255,0.075)';g.fillRect(i,0,0.8,h);}
+for(let i=0;i<h;i+=1.8){g.fillStyle=i%3.6<1.8?'rgba(0,0,0,0.075)':'rgba(255,255,255,0.065)';g.fillRect(0,i,w,0.8);}
+for(const x of [2,64,128,192,254]){g.fillStyle='rgba(55,55,55,0.36)';g.fillRect(x-1.2,0,2.4,h);for(let y=4;y<h;y+=4.5){g.fillStyle='rgba(245,245,245,0.35)';g.fillRect(x-2.6,y,5.2,0.8);}}
+for(const y of [58,118]){g.fillStyle='rgba(255,255,255,0.28)';g.fillRect(0,y-2.5,w,5);g.fillStyle='rgba(40,40,40,0.38)';g.fillRect(0,y+2.5,w,1.4);
+for(let x=5;x<w;x+=9){g.fillStyle='rgba(250,250,250,0.42)';g.fillRect(x,y-3,2.2,6.5);}}
+for(const [px,py,pw,ph] of [[34,154,34,22],[176,198,30,20],[92,32,26,18]]){g.fillStyle='rgba(232,232,232,0.26)';g.fillRect(px,py,pw,ph);
+g.strokeStyle='rgba(66,66,66,0.46)';g.lineWidth=1.2;g.strokeRect(px+1.5,py+1.5,pw-3,ph-3);}
+g.strokeStyle='rgba(242,242,242,0.48)';g.lineWidth=4;g.strokeRect(2,2,w-4,h-4);});
 sailBumpTex.colorSpace=THREE.NoColorSpace;
 const crossTex=canvasTex(128,128,(g,w,h)=>{g.scale(2,2);w=64;h=64;g.fillStyle='#f8f4ea';g.fillRect(0,0,w,h);
 for(let i=0;i<w;i+=2){g.fillStyle='rgba(120,100,70,0.05)';g.fillRect(i,0,1,h);g.fillRect(0,i,w,1);}
@@ -9288,16 +9298,43 @@ g.fillStyle='#c0392b';g.fillRect(26,12,12,40);g.fillRect(14,24,36,12);
 g.fillStyle='rgba(120,25,18,0.45)';g.fillRect(26,12,12,2);g.fillRect(14,24,2,12);g.fillRect(48,24,2,12);g.fillRect(26,50,12,2);
 g.fillStyle='rgba(255,230,220,0.20)';g.fillRect(28,14,8,2);g.fillRect(16,26,8,2);
 g.strokeStyle='rgba(110,90,60,0.35)';g.lineWidth=2;g.strokeRect(4,4,w-8,h-8);});
-const sparTex=canvasTex(256,256,(g,w,h)=>{g.scale(2,2);w=128;h=128;g.fillStyle='#5c3a20';g.fillRect(0,0,w,h);
-for(let x=0;x<w;x+=4){const s=0.86+pseudo(x*0.7)*0.24;g.fillStyle=`rgb(${Math.round(92*s)},${Math.round(58*s)},${Math.round(32*s)})`;g.fillRect(x,0,4,h);}
-for(let i=0;i<70;i++){const gx=pseudo(i*2.1)*w;g.fillStyle=i%2?'rgba(30,18,8,0.22)':'rgba(194,146,92,0.16)';g.fillRect(gx,0,1,20+pseudo(i*3.7)*108);}
-for(const ky of [14,66,108]){g.fillStyle='rgba(30,18,8,0.38)';g.beginPath();g.ellipse(20+pseudo(ky)*88,ky,3.5,6,0,0,TAU);g.fill();
-g.fillStyle='rgba(152,104,58,0.3)';g.beginPath();g.ellipse(20+pseudo(ky)*88,ky,1.6,3,0,0,TAU);g.fill();}
-for(const by of [28,92]){g.fillStyle='#252220';g.fillRect(0,by,w,6);
-g.fillStyle='rgba(255,245,220,0.16)';g.fillRect(0,by,w,1.2);g.fillStyle='rgba(0,0,0,0.35)';g.fillRect(0,by+5,w,1.2);
-for(let rx=6;rx<w;rx+=10){g.fillStyle='rgba(198,158,92,0.50)';g.fillRect(rx,by+2,2,2);}}
-for(const ry of [52,76,112]){g.fillStyle='rgba(60,42,22,0.35)';g.fillRect(0,ry,w,2);g.fillStyle='rgba(214,182,128,0.28)';g.fillRect(0,ry,w,0.8);}
+const sparTex=canvasTex(512,512,(g,w,h)=>{g.scale(4,4);w=128;h=128;g.fillStyle='#5c3a20';g.fillRect(0,0,w,h);
+for(let x=0;x<w;x+=3){const s=0.84+pseudo(x*0.7)*0.28;g.fillStyle=`rgb(${Math.round(96*s)},${Math.round(60*s)},${Math.round(33*s)})`;g.fillRect(x,0,3,h);}
+for(let i=0;i<110;i++){const gx=pseudo(i*2.1)*w;g.fillStyle=i%2?'rgba(28,16,7,0.24)':'rgba(202,152,96,0.17)';g.fillRect(gx,0,0.85,18+pseudo(i*3.7)*110);}
+for(const ky of [14,66,108]){g.fillStyle='rgba(28,16,7,0.42)';g.beginPath();g.ellipse(20+pseudo(ky)*88,ky,3.6,6.2,0,0,TAU);g.fill();
+g.fillStyle='rgba(154,106,58,0.32)';g.beginPath();g.ellipse(20+pseudo(ky)*88,ky,1.6,3.1,0,0,TAU);g.fill();}
+for(const by of [28,92]){g.fillStyle='#24211f';g.fillRect(0,by,w,6.5);
+g.fillStyle='rgba(255,245,220,0.18)';g.fillRect(0,by,w,1.2);g.fillStyle='rgba(0,0,0,0.38)';g.fillRect(0,by+5.3,w,1.2);
+for(let rx=5;rx<w;rx+=9){g.fillStyle='rgba(198,158,92,0.58)';g.beginPath();g.arc(rx,by+3.2,1.1,0,TAU);g.fill();}
+g.fillStyle='rgba(128,62,28,0.18)';g.fillRect(0,by+6.5,w,3);}
+for(const ry of [52,76,112]){g.fillStyle='rgba(58,40,20,0.42)';g.fillRect(0,ry,w,2.6);g.fillStyle='rgba(218,186,132,0.30)';g.fillRect(0,ry+0.4,w,0.9);}
 },true);
+const sparBumpTex=canvasTex(512,512,(g,w,h)=>{g.scale(4,4);w=128;h=128;g.fillStyle='#9a9a9a';g.fillRect(0,0,w,h);
+for(let i=0;i<90;i++){g.fillStyle=i%2?'rgba(50,50,50,0.3)':'rgba(210,210,210,0.22)';g.fillRect(pseudo(i*2.1)*w,0,0.8,h);}
+for(const by of [28,92]){g.fillStyle='#dcdcdc';g.fillRect(0,by,w,6.5);g.fillStyle='#383838';g.fillRect(0,by-0.8,w,0.9);g.fillRect(0,by+6.5,w,0.9);
+for(let rx=5;rx<w;rx+=9){g.fillStyle='#ffffff';g.beginPath();g.arc(rx,by+3.2,1.2,0,TAU);g.fill();}}
+for(const ry of [52,76,112]){g.fillStyle='#cfcfcf';g.fillRect(0,ry,w,2.6);}},true);
+sparBumpTex.colorSpace=THREE.NoColorSpace;
+const compassTex=canvasTex(256,256,(g,w,h)=>{
+const cx=w/2,cy=h/2,r=w*0.47;
+const bg=g.createRadialGradient(cx,cy,6,cx,cy,r);bg.addColorStop(0,'#fbf1d4');bg.addColorStop(0.8,'#ead7ab');bg.addColorStop(1,'#c6a76c');
+g.fillStyle=bg;g.beginPath();g.arc(cx,cy,r,0,TAU);g.fill();
+g.strokeStyle='#3a2410';g.lineWidth=3;g.beginPath();g.arc(cx,cy,r-3,0,TAU);g.stroke();
+g.lineWidth=1.5;g.beginPath();g.arc(cx,cy,r-14,0,TAU);g.stroke();
+for(let i=0;i<32;i++){const a=i*TAU/32,l=i%8===0?14:(i%4===0?10:6);g.strokeStyle='#2c1a0a';g.lineWidth=i%4===0?2:1;
+g.beginPath();g.moveTo(cx+Math.cos(a)*(r-14),cy+Math.sin(a)*(r-14));g.lineTo(cx+Math.cos(a)*(r-14-l),cy+Math.sin(a)*(r-14-l));g.stroke();}
+for(let i=0;i<16;i++){const a=i*TAU/16-Math.PI/2,big=i%4===0,mid=i%2===0,len=big?r*0.72:(mid?r*0.52:r*0.36);
+g.fillStyle=i===0?'#a8201a':(big?'#1f1812':'#8c6222');
+g.beginPath();g.moveTo(cx,cy);g.lineTo(cx+Math.cos(a-0.14)*16,cy+Math.sin(a-0.14)*16);g.lineTo(cx+Math.cos(a)*len,cy+Math.sin(a)*len);g.closePath();g.fill();
+g.fillStyle=i===0?'#e04a3c':(big?'#d4a63c':'#c89c46');
+g.beginPath();g.moveTo(cx,cy);g.lineTo(cx+Math.cos(a+0.14)*16,cy+Math.sin(a+0.14)*16);g.lineTo(cx+Math.cos(a)*len,cy+Math.sin(a)*len);g.closePath();g.fill();}
+g.fillStyle='#2a1a0a';g.font='bold 22px serif';g.textAlign='center';g.textBaseline='middle';
+g.fillText('N',cx,cy-r+28);g.fillText('S',cx,cy+r-28);g.fillText('E',cx+r-28,cy);g.fillText('W',cx-r+28,cy);
+g.fillStyle='#c89c3c';g.beginPath();g.arc(cx,cy,9,0,TAU);g.fill();g.strokeStyle='#2a1a0a';g.lineWidth=2;g.stroke();});
+const compassMat=new THREE.MeshStandardMaterial({map:compassTex,emissive:'#7a5520',emissiveMap:compassTex,emissiveIntensity:0.45,roughness:0.25,metalness:0.1});
+const trimBumpTex=canvasTex(256,256,(g,w,h)=>{g.fillStyle='#a8a8a8';g.fillRect(0,0,w,h);
+for(let i=0;i<220;i++){g.fillStyle=i%2?'rgba(40,40,40,0.12)':'rgba(240,240,240,0.12)';g.fillRect(pseudo(i*3.1)*w,pseudo(i*7.7)*h,10+pseudo(i)*40,1);}},true);
+trimBumpTex.colorSpace=THREE.NoColorSpace;
 const flagTex=canvasTex(128,128,(g,w,h)=>{g.scale(2,2);w=64;h=64;g.fillStyle='#ffffff';g.fillRect(0,0,w,h);
 for(let y=0;y<h;y+=2.2){g.fillStyle=y%4<2?'rgba(0,0,0,0.05)':'rgba(255,255,255,0.04)';g.fillRect(0,y,w,1);}
 for(let x=0;x<w;x+=2.4){g.fillStyle='rgba(0,0,0,0.035)';g.fillRect(x,0,1,h);}
@@ -9311,8 +9348,8 @@ const flagBumpTex=canvasTex(128,128,(g,w,h)=>{g.scale(2,2);w=64;h=64;g.fillStyle
 for(let x=6;x<w;x+=11){g.fillStyle='rgba(240,240,240,0.35)';g.fillRect(x,0,5,h);g.fillStyle='rgba(70,70,70,0.25)';g.fillRect(x+8,0,3,h);}
 g.strokeStyle='rgba(250,250,250,0.4)';g.lineWidth=2;g.strokeRect(2,2,w-4,h-4);});
 flagBumpTex.colorSpace=THREE.NoColorSpace;
-const sparMat=new THREE.MeshStandardMaterial({map:sparTex,roughness:0.78,envMapIntensity:0.45});
-const trimMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.46,metalness:0.38,envMapIntensity:0.85});
+const sparMat=new THREE.MeshStandardMaterial({map:sparTex,bumpMap:sparBumpTex,bumpScale:0.28,roughness:0.76,envMapIntensity:0.48});
+const trimMat=new THREE.MeshStandardMaterial({vertexColors:true,bumpMap:trimBumpTex,bumpScale:0.14,roughness:0.44,metalness:0.38,envMapIntensity:0.88});
 const rigMat=new THREE.LineBasicMaterial({color:'#38291a',transparent:true,opacity:0.72});
 /* sail pieces, built as grids so they can curve */
 function sqSail(cx,y0,y1,w,belly){
@@ -9359,31 +9396,40 @@ const tip=V3v(bowX+22*Math.cos(0.35),bowY+22*Math.sin(0.35),0);
 const hasBowsprit=kind!=='batten';
 const trimParts=[],trimC=C(st.trim||'#241305'),ironC=C('#23252a'),brassC=C('#c89c3c'),woodC=C('#5a3d24'),ropeC=C('#b89f72');
 if(hasBowsprit){
-spars.push(rod(V3v(bowX-6,bowY-1,0),tip,1.1,0.55,6));
-/* iron gammoning bands binding bowsprit heel + twin timber knighthead posts */
-for(const gt of [0.06,0.14])trimParts.push({g:new THREE.TorusGeometry(1.18,0.14,5,10),m:place(bowX-3.5+gt*18,bowY-0.5+gt*6.5,0,0,1,1,1,0,Math.PI*0.35),c:ironC});
-for(const sd of [-1,1])trimParts.push({g:new THREE.BoxGeometry(0.9,2.8,0.9),m:place(bowX-2.8,bowY+0.6,sd*1.9,0),c:woodC});
-/* spritsail yard & dolphin striker */
-spars.push(rod(V3v(bowX+9,bowY+2.5,-7),V3v(bowX+9,bowY+2.5,7),0.4,0.4,4));
-spars.push(rod(V3v(bowX+8,bowY+2.2,0),V3v(bowX+7,bowY-3.2,0),0.32,0.22,4));
-/* curved bow headrails + gilded trailboard accents */
+spars.push(rod(V3v(bowX-6,bowY-1,0),tip,1.1,0.55,8));
+/* 3 iron gammoning bands + diagonal rope lashings binding bowsprit heel */
+for(const gt of [0.04,0.12,0.20])trimParts.push({g:new THREE.TorusGeometry(1.18-gt*0.4,0.14,6,12),m:place(bowX-3.5+gt*18,bowY-0.5+gt*6.5,0,0,1,1,1,0,Math.PI*0.35),c:ironC});
+trimParts.push({g:rod(V3v(bowX-1.5,bowY-2.8,0),V3v(bowX+1.2,bowY+0.9,0),0.14,0.14,4),c:ropeC});
+/* twin timber knighthead bollard posts with brass caps flanking bowsprit */
 for(const sd of [-1,1]){
-trimParts.push({g:rod(V3v(bowX-7,bowY-1,sd*3.2),V3v(bowX+6,bowY+2,sd*0.7),0.38,0.26,4),c:trimC});
-trimParts.push({g:rod(V3v(bowX-6,bowY-2.1,sd*2.8),V3v(bowX+4,bowY+0.6,sd*0.9),0.22,0.16,4),c:brassC});}}
+trimParts.push({g:new THREE.BoxGeometry(0.95,3.2,0.95),m:place(bowX-2.8,bowY+0.8,sd*1.95,0),c:woodC});
+trimParts.push({g:new THREE.BoxGeometry(1.1,0.28,1.1),m:place(bowX-2.8,bowY+2.5,sd*1.95,0),c:brassC});}
+/* spritsail yard with iron sling band & dolphin striker */
+spars.push(rod(V3v(bowX+9,bowY+2.5,-7.5),V3v(bowX+9,bowY+2.5,7.5),0.42,0.42,6));
+trimParts.push({g:new THREE.TorusGeometry(0.55,0.10,5,10),m:place(bowX+9,bowY+2.5,0,0,1,1,1,0,Math.PI/2),c:ironC});
+spars.push(rod(V3v(bowX+8,bowY+2.2,0),V3v(bowX+7,bowY-3.4,0),0.34,0.22,5));
+/* double-tier curved bow headrails + gilded trailboards + vertical bow knees */
+for(const sd of [-1,1]){
+trimParts.push({g:rod(V3v(bowX-7.2,bowY-0.8,sd*3.3),V3v(bowX+6.2,bowY+2.2,sd*0.75),0.38,0.26,5),c:trimC});
+trimParts.push({g:rod(V3v(bowX-6.5,bowY-1.9,sd*2.95),V3v(bowX+5.2,bowY+1.0,sd*0.85),0.26,0.18,5),c:brassC});
+trimParts.push({g:rod(V3v(bowX-5.8,bowY-3.0,sd*2.6),V3v(bowX+3.4,bowY-0.2,sd*1.0),0.22,0.16,4),c:trimC});
+for(const kt of [0.2,0.55])trimParts.push({g:new THREE.BoxGeometry(0.28,2.2,0.28),m:place(bowX-6+kt*10,bowY-1.6+kt*2.4,sd*(3.0-kt*2.0),0),c:brassC});}}
 /* 3D gunwale cap-rails & main wales along port and starboard */
-for(const sd of [-1,1]){const segs=10;for(let k=0;k<segs;k++){const t0=0.03+0.93*(k/segs),t1=0.03+0.93*((k+1)/segs);
+for(const sd of [-1,1]){const segs=12;for(let k=0;k<segs;k++){const t0=0.03+0.93*(k/segs),t1=0.03+0.93*((k+1)/segs);
 const x0=F.xF(t0),x1=F.xF(t1),w0=F.bF(t0)*F.fV(0.96)*sd,w1=F.bF(t1)*F.fV(0.96)*sd;
-trimParts.push({g:rod(V3v(x0,F.sF(t0)-0.1,w0),V3v(x1,F.sF(t1)-0.1,w1),0.48,0.48,4),c:trimC});
+trimParts.push({g:rod(V3v(x0,F.sF(t0)-0.1,w0),V3v(x1,F.sF(t1)-0.1,w1),0.48,0.48,5),c:trimC});
 const mw0=F.bF(t0)*F.fV(0.55)*sd,mw1=F.bF(t1)*F.fV(0.55)*sd;
 const mh0=F.kF(t0)+(F.sF(t0)-F.kF(t0))*0.52,mh1=F.kF(t1)+(F.sF(t1)-F.kF(t1))*0.52;
-trimParts.push({g:rod(V3v(x0,mh0,mw0),V3v(x1,mh1,mw1),0.45,0.45,4),c:ironC});}}
-/* bow catheads & fluked anchors with timber stock */
+trimParts.push({g:rod(V3v(x0,mh0,mw0),V3v(x1,mh1,mw1),0.45,0.45,5),c:ironC});}}
+/* bow catheads, fluked anchors with timber stock, iron rings & coiled cables */
 for(const sd of [-1,1]){const at=0.86,ax=F.xF(at),ay=F.sF(at),az=F.bF(at)*F.fV(0.92)*sd;
-trimParts.push({g:rod(V3v(ax,ay-0.4,az*0.85),V3v(ax+1,ay-0.2,az*1.16),0.45,0.4,4),c:woodC});
-trimParts.push({g:rod(V3v(ax+1,ay-0.3,az*1.14),V3v(ax+1,ay-4.5,az*1.14),0.28,0.28,4),c:ironC});
+trimParts.push({g:rod(V3v(ax,ay-0.4,az*0.85),V3v(ax+1,ay-0.2,az*1.16),0.45,0.4,5),c:woodC});
+trimParts.push({g:rod(V3v(ax+1,ay-0.3,az*1.14),V3v(ax+1,ay-4.5,az*1.14),0.28,0.28,5),c:ironC});
+trimParts.push({g:new THREE.TorusGeometry(0.42,0.09,5,10),m:place(ax+1,ay-0.55,az*1.14,0,1,1,1,0,Math.PI/2),c:ironC});
 trimParts.push({g:new THREE.BoxGeometry(2.6,0.45,0.45),m:place(ax+1,ay-4.5,az*1.14,0),c:ironC});
 trimParts.push({g:new THREE.BoxGeometry(0.42,0.42,2.2),m:place(ax+1,ay-1.1,az*1.14,0),c:woodC});
-for(const fl of [-1,1])trimParts.push({g:new THREE.ConeGeometry(0.45,1.0,4),m:place(ax+1+fl*1.2,ay-4.2,az*1.14,0,1,1,1,0,-fl*0.45),c:ironC});}
+for(const fl of [-1,1])trimParts.push({g:new THREE.ConeGeometry(0.45,1.0,5),m:place(ax+1+fl*1.2,ay-4.2,az*1.14,0,1,1,1,0,-fl*0.45),c:ironC});
+trimParts.push({g:new THREE.TorusGeometry(1.15,0.24,5,10),m:place(ax-2.5,deckY(ax-2.5)+(masts>=3?2.4:0)+0.25,sd*Math.max(1.8,Math.abs(az)*0.55),0,1,1,1,Math.PI/2,0),c:ropeC});}
 /* stern taffrail, quarter gallery trim & lantern cage */
 {const sx=F.xF(0),sy=F.sF(0)+(masts>=2?3.2:0),sw=F.bF(0)*F.fV(0.92);
 trimParts.push({g:new THREE.BoxGeometry(1.1,0.9,sw*1.95),m:place(sx-0.2,sy+0.3,0,0),c:brassC});
@@ -9391,29 +9437,42 @@ for(const sd of [-1,1])trimParts.push({g:new THREE.BoxGeometry(3.2,2.6,1.2),m:pl
 trimParts.push({g:rod(V3v(sx-0.4,sy+0.5,0),V3v(sx-2.1,sy+3.6,0),0.28,0.24,4),c:ironC});
 trimParts.push({g:new THREE.CylinderGeometry(1.45,1.15,0.55,6),m:place(sx-2,sy+5.3,0,0),c:brassC});
 trimParts.push({g:new THREE.CylinderGeometry(1.1,0.9,0.4,6),m:place(sx-2,sy+2.6,0,0),c:brassC});}
-/* deck furniture: spinning ship's wheel (separate mesh), brass binnacle with compass dial,
-   quarterdeck balustrade & steps, cargo hatch grating, capstan */
+/* deck furniture: 10-spoke mahogany & brass spinning wheel, rope drum, ornate brass binnacle
+   with readable 16-point compass rose, binnacle lamps, quarterdeck balustrade & shot garlands */
 const hx=F.xF(0.05)+4.4,hy=deckY(hx)+(masts>=2?3.2:0);
 const wheelParts=[
-{g:new THREE.TorusGeometry(1.52,0.18,6,14),m:place(0,0,0,Math.PI/2),c:woodC},
-{g:new THREE.TorusGeometry(1.52,0.06,4,14),m:place(0.14,0,0,Math.PI/2),c:brassC},
-{g:new THREE.CylinderGeometry(0.32,0.32,0.68,8),m:place(0,0,0,0,1,1,1,0,Math.PI/2),c:brassC}];
-for(let sp=0;sp<8;sp++){const a=sp*Math.PI/4;
-wheelParts.push({g:new THREE.CylinderGeometry(0.08,0.11,1.95,5),m:place(0,Math.cos(a)*0.96,Math.sin(a)*0.96,0,1,1,1,a,0),c:woodC});
-wheelParts.push({g:new THREE.SphereGeometry(0.13,5,4),m:place(0,Math.cos(a)*1.96,Math.sin(a)*1.96,0),c:brassC});}
+{g:new THREE.TorusGeometry(1.56,0.19,7,18),m:place(0,0,0,Math.PI/2),c:woodC},
+{g:new THREE.TorusGeometry(1.56,0.065,5,18),m:place(0.15,0,0,Math.PI/2),c:brassC},
+{g:new THREE.TorusGeometry(1.56,0.055,5,18),m:place(-0.15,0,0,Math.PI/2),c:brassC},
+{g:new THREE.CylinderGeometry(0.36,0.36,0.74,10),m:place(0,0,0,0,1,1,1,0,Math.PI/2),c:brassC}];
+for(let sp=0;sp<10;sp++){const a=sp*TAU/10;
+wheelParts.push({g:new THREE.CylinderGeometry(0.075,0.11,2.0,6),m:place(0,Math.cos(a)*0.98,Math.sin(a)*0.98,0,1,1,1,a,0),c:woodC});
+wheelParts.push({g:new THREE.SphereGeometry(0.13,6,5),m:place(0,Math.cos(a)*2.0,Math.sin(a)*2.0,0),c:brassC});}
 const wheelGeo=merge(wheelParts),wheelPos=V3v(hx,hy+2.5,0);
-/* wheel pedestal + brass-hooded binnacle with readable parchment compass card */
-trimParts.push({g:new THREE.BoxGeometry(0.75,1.8,0.75),m:place(hx+0.15,hy+0.9,0,0),c:woodC});
-trimParts.push({g:new THREE.BoxGeometry(1.3,1.85,1.45),m:place(hx+1.55,hy+0.92,0,0),c:woodC});
-trimParts.push({g:new THREE.CylinderGeometry(0.55,0.65,0.65,8),m:place(hx+1.55,hy+2.15,0,0),c:brassC});
-trimParts.push({g:new THREE.CircleGeometry(0.42,10),m:place(hx+1.1,hy+2.18,0,0,1,1,1,0,-Math.PI/2),c:C('#efe3c4')});
-if(masts>=2){/* quarterdeck balustrade & break steps */
+/* wheel pedestal + oak steering rope drum + coiled tiller rope */
+trimParts.push({g:new THREE.BoxGeometry(0.82,1.8,0.82),m:place(hx+0.15,hy+0.9,0,0),c:woodC});
+trimParts.push({g:new THREE.CylinderGeometry(0.45,0.45,1.0,10),m:place(hx-0.45,hy+2.15,0,0,1,1,1,0,Math.PI/2),c:woodC});
+trimParts.push({g:new THREE.TorusGeometry(0.48,0.08,5,10),m:place(hx-0.45,hy+2.15,0,Math.PI/2),c:ropeC});
+/* carved mahogany binnacle with brass corner trim, arched hood & dual brass lamps */
+trimParts.push({g:new THREE.BoxGeometry(1.36,1.85,1.52),m:place(hx+1.55,hy+0.92,0,0),c:woodC});
+for(const sx of [-0.66,0.66])for(const sz of [-0.74,0.74])trimParts.push({g:new THREE.BoxGeometry(0.14,1.92,0.14),m:place(hx+1.55+sx,hy+0.95,sz,0),c:brassC});
+trimParts.push({g:new THREE.CylinderGeometry(0.60,0.68,0.70,12),m:place(hx+1.55,hy+2.18,0,0),c:brassC});
+trimParts.push({g:new THREE.SphereGeometry(0.58,10,6,0,TAU,0,Math.PI/2),m:place(hx+1.55,hy+2.52,0,0),c:brassC});
+for(const sd of [-1,1])trimParts.push({g:new THREE.CylinderGeometry(0.14,0.18,0.42,8),m:place(hx+1.55,hy+2.18,sd*0.86,0),c:brassC});
+const compassPos=V3v(hx+0.84,hy+2.18,0);
+if(masts>=2){/* quarterdeck balustrade with newel posts, brass ball finials & stair treads */
 const qx=F.xF(0.24),qy=deckY(qx)+3.2,qw=F.bF(0.24)*F.fV(0.92)*0.9;
-trimParts.push({g:new THREE.BoxGeometry(0.32,0.22,qw*0.76),m:place(qx,qy+1.65,-qw*0.62,0),c:brassC});
-trimParts.push({g:new THREE.BoxGeometry(0.32,0.22,qw*0.76),m:place(qx,qy+1.65,qw*0.62,0),c:brassC});
-for(const sd of [-1,1])for(let k=0;k<4;k++){const rz=sd*(qw*0.26+k*qw*0.23);
-trimParts.push({g:new THREE.CylinderGeometry(0.11,0.14,1.65,5),m:place(qx,qy+0.82,rz,0),c:woodC});}
-for(const stp of [0,1])trimParts.push({g:new THREE.BoxGeometry(1.0,0.45,3.2),m:place(qx+0.6+stp*0.8,qy-0.8-stp*1.1,0,0),c:woodC});}
+for(const sd of [-1,1]){
+trimParts.push({g:new THREE.BoxGeometry(0.36,0.22,qw*0.76),m:place(qx,qy+1.68,sd*qw*0.62,0),c:brassC});
+trimParts.push({g:new THREE.BoxGeometry(0.38,1.82,0.38),m:place(qx,qy+0.91,sd*qw*0.24,0),c:woodC});
+trimParts.push({g:new THREE.SphereGeometry(0.24,7,5),m:place(qx,qy+1.96,sd*qw*0.24,0),c:brassC});
+for(let k=0;k<5;k++){const rz=sd*(qw*0.28+k*qw*0.18);
+trimParts.push({g:new THREE.CylinderGeometry(0.11,0.15,1.65,6),m:place(qx,qy+0.82,rz,0),c:woodC});}}
+for(const stp of [0,1,2])trimParts.push({g:new THREE.BoxGeometry(0.85,0.42,3.4),m:place(qx+0.55+stp*0.72,qy-0.55-stp*0.92,0,0),c:woodC});}
+/* bulwark shot garlands (racks of cannonballs along middeck sides) */
+for(const sd of [-1,1]){const gx=masts>=2?-3:0,gy=deckY(gx),gz=sd*(F.bF(F.tOf(gx))*F.fV(0.9)-2.0);
+trimParts.push({g:new THREE.BoxGeometry(4.2,0.36,0.9),m:place(gx,gy+0.2,gz,0),c:woodC});
+for(let k=-1;k<=1;k++)trimParts.push({g:new THREE.SphereGeometry(0.34,7,5),m:place(gx+k*1.1,gy+0.55,gz,0),c:ironC});}
 {const cx=masts>=2?(MX[0]+MX[MX.length-1])/2:-7,cy=deckY(cx);
 trimParts.push({g:new THREE.BoxGeometry(8.5,0.55,6.2),m:place(cx,cy+0.25,0,0),c:woodC});
 trimParts.push({g:new THREE.BoxGeometry(7.2,0.62,4.9),m:place(cx,cy+0.27,0,0),c:C('#1a120a')});}
@@ -9458,8 +9517,11 @@ const lat=kind==='lateen'||(kind==='mixed'&&isAft);
 const rake=lat?(st.rake||0.28)*0.5:0;
 const top=V3v(mx-Math.sin(rake)*H,y0+H*Math.cos(rake),0);
 PM.spars.push(rod(V3v(mx,y0-2,0),top,1.35,0.6,6));
-/* fife-rail & coiled rope rings around mast base */
-for(const sd of [-1,1]){trimParts.push({g:new THREE.TorusGeometry(0.95,0.22,5,8),m:place(mx,y0+0.25,sd*1.85,0,1,1,1,Math.PI/2,0),c:ropeC});}
+/* fife-rail with belaying pins & coiled rope rings around mast base */
+for(const sd of [-1,1]){
+trimParts.push({g:new THREE.TorusGeometry(0.95,0.22,6,10),m:place(mx,y0+0.25,sd*1.85,0,1,1,1,Math.PI/2,0),c:ropeC});
+trimParts.push({g:new THREE.BoxGeometry(2.6,0.22,0.32),m:place(mx,y0+1.45,sd*1.95,0),c:woodC});
+for(const px of [-0.9,0,0.9])trimParts.push({g:new THREE.CylinderGeometry(0.06,0.08,0.58,5),m:place(mx+px,y0+1.62,sd*1.95,0),c:brassC});}
 if(!lat&&kind!=='batten'){
 const ty=y0+H*0.5,tx=mx-Math.sin(rake)*H*0.5;
 PM.spars.push({isTop:true,g:new THREE.BoxGeometry(5.8,0.45,6.4),y:ty,x:tx});
@@ -9467,10 +9529,13 @@ PM.spars.push({isTop:true,g:new THREE.BoxGeometry(0.45,0.75,6.6),y:ty+0.45,x:tx-
 PM.spars.push({isTop:true,g:new THREE.BoxGeometry(0.45,0.75,6.6),y:ty+0.45,x:tx+2.8});
 PM.spars.push({isTop:true,g:new THREE.BoxGeometry(6.0,0.75,0.45),y:ty+0.45,x:tx,z:-3.1});
 PM.spars.push({isTop:true,g:new THREE.BoxGeometry(6.0,0.75,0.45),y:ty+0.45,x:tx,z:3.1});
-/* crow's nest corner stanchions, raised rail, mast iron cap & signal rope */
-for(const sx of [-2.8,2.8])for(const sz of [-3.1,3.1])trimParts.push({g:new THREE.BoxGeometry(0.22,1.6,0.22),m:place(tx+sx,ty+0.95,sz,0),c:woodC});
-trimParts.push({g:new THREE.TorusGeometry(1.05,0.18,5,8),m:place(tx,ty+0.95,0,0,1,1,1,Math.PI/2,0),c:ironC});
-trimParts.push({g:new THREE.TorusGeometry(0.7,0.16,4,8),m:place(tx+1.7,ty+0.36,1.8,0,1,1,1,Math.PI/2,0),c:ropeC});}
+/* crow's nest crosstrees, corner stanchions, raised rail, mast iron cap, blocks & signal rope */
+for(const cz of [-1.4,1.4])trimParts.push({g:new THREE.BoxGeometry(6.2,0.38,0.38),m:place(tx,ty-0.42,cz,0),c:woodC});
+for(const sx of [-2.8,2.8])for(const sz of [-3.1,3.1])trimParts.push({g:new THREE.BoxGeometry(0.22,1.65,0.22),m:place(tx+sx,ty+0.95,sz,0),c:woodC});
+for(const sd of [-1,1])trimParts.push({g:new THREE.BoxGeometry(5.8,0.18,0.22),m:place(tx,ty+1.72,sd*3.1,0),c:woodC});
+for(const sd of [-1,1])trimParts.push({g:new THREE.BoxGeometry(0.22,0.18,6.4),m:place(tx+sd*2.8,ty+1.72,0,0),c:woodC});
+trimParts.push({g:new THREE.TorusGeometry(1.05,0.18,6,10),m:place(tx,ty+0.95,0,0,1,1,1,Math.PI/2,0),c:ironC});
+trimParts.push({g:new THREE.TorusGeometry(0.7,0.16,5,10),m:place(tx+1.7,ty+0.36,1.8,0,1,1,1,Math.PI/2,0),c:ropeC});}
 else{const ty=y0+H*0.56,tx=mx-Math.sin(rake)*H*0.56;
 trimParts.push({g:new THREE.BoxGeometry(0.45,0.35,4.2),m:place(tx,ty,0,0),c:woodC});}
 const wScale=(masts===1?0.95:(i===fore&&masts>1?0.93:(isAft&&masts===3?0.78:1)));
@@ -9516,12 +9581,12 @@ const mainI=MX.length>1?MX.length-2:0;
 const mRake=(kind==='lateen'||(kind==='mixed'&&(mainI===aft&&masts>1||masts===1)))?(st.rake||0.28)*0.5:0;
 const mFrac=(kind!=='lateen'&&kind!=='batten')?0.5:0.56;
 const crowNest=V3v(MX[mainI]-Math.sin(mRake)*MH[mainI]*mFrac,deckY(MX[mainI])+MH[mainI]*mFrac+0.4,0);
-M={F,shrouds,mastParts,mainI,hull,deck:mergePlain(decks),castle:mergePlain(castles),spars:mergePlain(sparGeos),trim:merge(trimParts),wheelGeo,wheelPos,
+M={F,shrouds,mastParts,mainI,deck:mergePlain(decks),hull,castle:mergePlain(castles),spars:mergePlain(sparGeos),trim:merge(trimParts),wheelGeo,wheelPos,compassPos,
 mainTop:V3v(MX[mainI],deckY(MX[mainI])+MH[mainI],0),
 crowNest,
-camWheel:V3v(hx-3.6,hy+4.35,3.2),
+camWheel:V3v(hx-9.0,hy+8.2,0),
 camNest:V3v(MX[mainI]+1.8,deckY(MX[mainI])+MH[mainI]*0.90+3.2,0),
-camBow:V3v(bowX-1.2,bowY+3.6,2.1),
+camBow:V3v(bowX-8.0,bowY+14.0,0),
 stern:V3v(F.xF(0)-1,F.sF(0)+(masts>=2?3.2:0),0),bow:V3v(bowX,bowY,0)};
 modelCache.set(key,M);return M;}
 const flagGeo=new THREE.PlaneGeometry(13,8,4,1);flagGeo.translate(6.5,0,0);
@@ -9539,6 +9604,41 @@ const figGeo=merge([
 {g:new THREE.ConeGeometry(0.36,1.9,5),m:place(0.8,0.75,-1.0,0,1,1,1,0,-Math.PI*0.5),c:WHITE3}
 ]);
 const lampGeo=new THREE.SphereGeometry(1.3,8,6);const staffGeo=new THREE.CylinderGeometry(0.45,0.45,14,4);
+const compassGeo=new THREE.CircleGeometry(0.46,16);compassGeo.rotateY(-Math.PI/2);
+/* Dedicated Captain figure standing at the helm (origin at feet, facing +X) */
+const captainGeo=merge([
+/* dark cuffed sea boots */
+{g:new THREE.CylinderGeometry(0.28,0.24,1.0,7),m:place(0,0.5,-0.34,0),c:C('#1c1510')},
+{g:new THREE.CylinderGeometry(0.28,0.24,1.0,7),m:place(0,0.5,0.34,0),c:C('#1c1510')},
+{g:new THREE.BoxGeometry(0.55,0.22,0.34),m:place(0.16,0.11,-0.34,0),c:C('#16100c')},
+{g:new THREE.BoxGeometry(0.55,0.22,0.34),m:place(0.16,0.11,0.34,0),c:C('#16100c')},
+/* cream breeches */
+{g:new THREE.CylinderGeometry(0.32,0.27,0.95,7),m:place(0,1.4,0.34,0),c:C('#e6dcc2')},
+{g:new THREE.CylinderGeometry(0.32,0.27,0.95,7),m:place(0,1.4,-0.34,0),c:C('#e6dcc2')},
+/* tailored navy frock coat + flared coattails + gold lapels/buttons */
+{g:new THREE.CylinderGeometry(0.68,0.56,1.65,8),m:place(0,2.55,0,0,0.72,1,1.1),c:C('#1b3054')},
+{g:new THREE.BoxGeometry(0.58,0.92,1.18),m:place(-0.22,1.65,0,0,1,1,1,0,-0.22),c:C('#162745')},
+{g:new THREE.BoxGeometry(0.12,1.15,0.56),m:place(0.45,2.62,0,0),c:C('#d8ae3e')},
+/* crimson waist sash, white ruffled cravat & sword scabbard */
+{g:new THREE.CylinderGeometry(0.60,0.60,0.22,8),m:place(0,1.92,0,0,0.74,1,1.12),c:C('#9e2620')},
+{g:new THREE.BoxGeometry(0.2,0.36,0.3),m:place(0.46,3.18,0,0),c:C('#f4efe4')},
+{g:rod(V3v(-0.15,1.88,0.66),V3v(-1.35,0.75,0.88),0.075,0.055,5),c:C('#23252a')},
+{g:new THREE.SphereGeometry(0.12,5,4),m:place(0.0,1.92,0.68,0),c:C('#d8ae3e')},
+/* sculpted gold fringed shoulder epaulets */
+{g:new THREE.CylinderGeometry(0.32,0.38,0.22,7),m:place(0,3.26,0.78,0,1,1,1,0.3,0),c:C('#d8ae3e')},
+{g:new THREE.CylinderGeometry(0.32,0.38,0.22,7),m:place(0,3.26,-0.78,0,1,1,1,-0.3,0),c:C('#d8ae3e')},
+/* reaching arms gripping the ship's wheel */
+{g:rod(V3v(0.05,3.15,0.72),V3v(1.25,2.68,0.76),0.2,0.17,6),c:C('#1b3054')},
+{g:rod(V3v(0.05,3.15,-0.72),V3v(1.25,2.68,-0.76),0.2,0.17,6),c:C('#1b3054')},
+{g:new THREE.SphereGeometry(0.17,6,5),m:place(1.32,2.66,0.76,0),c:C('#d4a27c')},
+{g:new THREE.SphereGeometry(0.17,6,5),m:place(1.32,2.66,-0.76,0),c:C('#d4a27c')},
+/* head, tricorn captain's hat, gold brim trim & crimson/white plume */
+{g:new THREE.SphereGeometry(0.46,9,7),m:place(0.04,3.72,0,0),c:C('#d4a27c')},
+{g:new THREE.CylinderGeometry(0.46,0.50,0.38,8),m:place(0.02,4.1,0,0),c:C('#1a1816')},
+{g:new THREE.CylinderGeometry(0.92,0.92,0.10,3),m:place(0.02,3.96,0,Math.PI/6),c:C('#1a1816')},
+{g:new THREE.CylinderGeometry(0.96,0.96,0.06,3),m:place(0.02,3.93,0,Math.PI/6),c:C('#d8ae3e')},
+{g:new THREE.ConeGeometry(0.18,0.95,5),m:place(-0.22,4.35,0.28,0,1,1,1,0.25,0.55),c:C('#e8dfd0')}
+]);
 /* battle damage painted by the shader: scorch and shot holes on the hull,
    torn holes through the canvas -- both growing with the damage taken */
 const DMG_NOISE=`float dHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -9571,6 +9671,10 @@ const add=(g,m,cast)=>{if(!g)return null;const o=new THREE.Mesh(g,m);o.castShado
 add(M.hull,hullMat,true);add(M.deck,deckMat,false);add(M.castle,hullMat,true);add(M.spars,sparMat,true);add(M.trim,trimMat,true);
 const wheel=M.wheelGeo?new THREE.Mesh(M.wheelGeo,trimMat):null;
 if(wheel){wheel.position.copy(M.wheelPos);wheel.castShadow=true;wheel.receiveShadow=true;body.add(wheel);}
+const compassDial=M.compassPos?new THREE.Mesh(compassGeo,compassMat):null;
+if(compassDial){compassDial.position.copy(M.compassPos);body.add(compassDial);}
+const captain=M.wheelPos?new THREE.Mesh(captainGeo,trimMat):null;
+if(captain){captain.position.set(M.wheelPos.x-1.75,M.wheelPos.y-2.5,0);captain.userData.baseY=captain.position.y;captain.castShadow=true;captain.receiveShadow=true;body.add(captain);}
 /* masts: each on its own pivot at the deck, sails on a pivot at the mast so
    they fill and swing about the mast itself */
 const mastG=M.mastParts.map((mp,i)=>{const g=new THREE.Group();g.position.set(mp.x,mp.y0,0);body.add(g);
@@ -9588,7 +9692,7 @@ const pen=new THREE.Mesh(pennantGeo,flagMat);{const mg=mastG[M.mainI];pen.positi
 const fig=new THREE.Mesh(figGeo,new THREE.MeshStandardMaterial({color:'#c8a038',metalness:0.6,roughness:0.4}));fig.position.set(M.bow.x-1,M.bow.y-3,0);fig.visible=false;body.add(fig);
 const lamp=new THREE.Mesh(lampGeo,new THREE.MeshBasicMaterial({color:new THREE.Color('#ffc46b').multiplyScalar(3.2)}));lamp.position.set(M.stern.x-1,M.stern.y+4,0);lamp.visible=false;body.add(lamp);
 scene.add(grp);
-return{grp,body,hullMat,sailMat,flagMat,mastG,dmgU,flag,pen,fig,lamp,wheel,styleI,masts,lastCd:0,kick:0,seen:0,tex:'',down:0};}
+return{grp,body,hullMat,sailMat,flagMat,mastG,dmgU,flag,pen,fig,lamp,wheel,compassDial,captain,styleI,masts,lastCd:0,kick:0,seen:0,tex:'',down:0};}
 function dropShipView(V){scene.remove(V.grp);V.hullMat.dispose();V.sailMat.dispose();V.flagMat.dispose();V.fig.material.dispose();V.lamp.material.dispose();}
 /* ride the sea, heel into turns, kick from a broadside, and when she is
    done, settle, list and go under -- the sea closes over her */
@@ -9607,6 +9711,7 @@ V.body.position.y=V.pY-sink*sink*48;
 V.body.rotation.z=V.pP+sink*0.55;
 V.body.rotation.x=V.pR+V.kick+sink*0.5*(sinkSpin>0?1:-1);
 if(V.wheel){const wT=clamp((angVel||0)*28,-2.4,2.4);V.wA=(V.wA===undefined?0:V.wA)+(wT-(V.wA||0))*ease;V.wheel.rotation.x=V.wA;}
+if(V.captain){V.captain.rotation.x=clamp((angVel||0)*4,-0.14,0.14);V.captain.position.y=V.captain.userData.baseY+Math.sin(t*2.1)*0.04;}
 /* canvas fills with way on her; fore-and-aft sails swing to leeward */
 const wx=wind.interp.x,wz=wind.interp.y,cross=ca*wz-sa*wx;
 for(const m of V.mastG){m.sqP.scale.x=0.3+0.95*spd;m.faP.scale.z=(cross>0?-1:1)*(0.35+0.85*spd);}
@@ -9853,10 +9958,12 @@ if(m++%5===4)continue;c.job='musket';c.st='walk';c.mk=0.6+Math.random()*2;c.mkS=
 const mx=clamp(fl.x+(Math.random()-0.5)*40,D.x0+2,D.x1-2);c.tx=mx;c.tz=side*D.at(mx).w;}}
 const burning=s.burn>0&&!(s.sinking>0),cheer=t<V.cheerUntil,busy=V.gunUntil||burning;
 for(let i=0;i<crew.length;i++){const c=crew[i];if(i>=alive||c.st==='gone')continue;
+if(V.captain&&c.st==='helm')continue;
 if(s.isPlayer&&gameState===STATE.PLAYING&&typeof camView!=='undefined'&&camView!==0){
-if((camView===1&&c.st==='helm')||(camView===2&&c.st==='top'))continue;
+if(camView===2&&c.st==='top')continue;
 const Mv=shipModel(V.styleI,V.masts),ca0=camView===1?Mv.camWheel:(camView===2?Mv.camNest:Mv.camBow);
-if(ca0&&Math.hypot(c.x-ca0.x,c.z-ca0.z)<(camView===1?11:7)&&Math.abs(c.y-ca0.y)<8)continue;}
+if(camView===1&&Mv.wheelPos&&c.x<Mv.wheelPos.x+8)continue;
+if(ca0&&Math.hypot(c.x-ca0.x,c.z-ca0.z)<(camView===1?12:6)&&Math.abs(c.y-ca0.y)<10)continue;}
 poseReset();
 /* abandon ship */
 if(s.sinking>0){
@@ -10688,7 +10795,10 @@ try{
 }
 const _camEye=new THREE.Vector3(),_camFwd=new THREE.Vector3(),_camDir=new THREE.Vector3(),_camRight=new THREE.Vector3(),_camUp=new THREE.Vector3(0,1,0);
 function syncOnShipCamera(time,dt){
-for(const [s,V] of shipViews){if(V.mastG&&V.mastG[0]&&V.mastG[0].faP)V.mastG[0].faP.visible=!(s.isPlayer&&typeof camView!=='undefined'&&camView===1&&gameState===STATE.PLAYING&&V.masts>=2);}
+for(const [s,V] of shipViews){if(!V.mastG)continue;const isPl=(s.isPlayer&&typeof camView!=='undefined'&&gameState===STATE.PLAYING);
+if(V.mastG[0]){if(V.mastG[0].faP)V.mastG[0].faP.visible=!(isPl&&camView===1&&V.masts>=2);if(V.mastG[0].sqP)V.mastG[0].sqP.visible=!(isPl&&camView===1&&V.masts>=2);}
+const fi=V.mastG.length-1,st=(SHIP_STYLES[V.styleI]||SHIP_STYLES[0]);
+if(V.mastG[fi]&&V.mastG[fi].faP&&st.sailKind!=='lateen'&&st.sailKind!=='batten')V.mastG[fi].faP.visible=!(isPl&&camView===3);}
 if(typeof camView==='undefined'||camView===0||gameState!==STATE.PLAYING||!player){skyDome.visible=false;return false;}
 const V=shipViews.get(player);if(!V){skyDome.visible=false;return false;}
 const M=shipModel(V.styleI,V.masts);
