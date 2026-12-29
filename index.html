@@ -8102,20 +8102,18 @@ const b=val(u,v,32,5)*0.6+val(u,v,64,6)*0.4;
 const o=(y*w+x)*4;d[o]=r*255;d[o+1]=gr*255;d[o+2]=b*255;d[o+3]=255;}
 g.putImageData(img,0,0);},true);
 seaNoiseTex.colorSpace=THREE.NoColorSpace;
-/* frothy lacy texture for wakes, bow waves, and splash rings */
-const foamTex=canvasTex(256,256,(g,w,h)=>{
+/* frothy lacy texture for wakes, bow waves, and splash rings (512x512 crisp bubbles) */
+const foamTex=canvasTex(512,512,(g,w,h)=>{
 const img=g.createImageData(w,h),d=img.data;
 const hash=(x,y)=>{const n=Math.sin(x*127.1+y*311.7)*43758.5453;return n-Math.floor(n);};
 const vn=(x,y)=>{const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy,ux=fx*fx*(3-2*fx),uy=fy*fy*(3-2*fy);
 return (hash(ix,iy)*(1-ux)+hash(ix+1,iy)*ux)*(1-uy)+(hash(ix,iy+1)*(1-ux)+hash(ix+1,iy+1)*ux)*uy;};
 for(let y=0;y<h;y++)for(let x=0;x<w;x++){const u=(x/w)*2-1,v=(y/h)*2-1,r=Math.hypot(u,v);
 const env=Math.max(0,1-r);const e2=env*env*(3-2*env);
-/* three octaves of foam body, high-frequency holes (bubbles popping) and a
-   thin bright vein network so wakes look frothy rather than like a white disc */
-const n=vn(x*0.06,y*0.095)*0.52+vn(x*0.15+7,y*0.21+3)*0.30+vn(x*0.33+2,y*0.41+9)*0.18;
-const holes=Math.max(0,vn(x*0.47+1,y*0.53+4)-0.55)*1.7;
-const vein=Math.max(0,vn(x*0.10+19,y*0.14+5)-0.62)*0.85;
-const lacy=Math.max(0,Math.min(1,e2*(0.36+1.05*n+vein)-holes*e2*0.5));
+const n=vn(x*0.032,y*0.048)*0.48+vn(x*0.078+7,y*0.105+3)*0.32+vn(x*0.175+2,y*0.215+9)*0.20;
+const holes=Math.max(0,vn(x*0.28+1,y*0.32+4)-0.52)*1.85;
+const vein=Math.max(0,vn(x*0.055+19,y*0.072+5)-0.60)*0.95;
+const lacy=Math.max(0,Math.min(1,e2*(0.38+1.08*n+vein)-holes*e2*0.54));
 const o=(y*w+x)*4;d[o]=d[o+1]=d[o+2]=255;d[o+3]=Math.round(lacy*255);}
 g.putImageData(img,0,0);});
 foamTex.colorSpace=THREE.NoColorSpace;
@@ -8138,19 +8136,33 @@ vertexShader:'varying vec3 vD;void main(){vD=normalize(position);gl_Position=pro
 fragmentShader:`uniform vec3 uTop;uniform vec3 uHor;uniform vec3 uSun;uniform vec3 uSunC;uniform float uCloud;uniform float uTime;varying vec3 vD;
 float h21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
-float fbm(vec2 p){float a=0.5,s=0.0;for(int i=0;i<5;i++){s+=a*n2(p);p=p*2.03+vec2(17.1,9.2);a*=0.5;}return s;}
-void main(){vec3 d=normalize(vD);float y=d.y;vec3 c=mix(uHor,uTop,pow(smoothstep(-0.02,0.72,y),0.78));
-c+=uHor*0.16*exp(-abs(y)*5.0);
-if(y>0.015){vec2 uv=d.xz/(y+0.2)*0.42+vec2(uTime*0.003,uTime*0.0015);
-float n=fbm(uv*2.1)*0.72+fbm(uv*5.7+vec2(3.1,7.4))*0.28;
-float cov=smoothstep(0.46-uCloud*0.16,0.76,uCloud*0.45+n*0.75);
-float lit=smoothstep(0.32,0.82,n2(uv*4.4+vec2(2.0,5.0))*0.55+n2(uv*11.0)*0.45);
-vec3 shade=mix(uHor*0.60,uHor*0.96,lit);
-shade=mix(shade,uSunC,0.22*clamp(dot(d,normalize(uSun)),0.0,1.0));
-c=mix(c,shade,cov*uCloud*0.82);}
-float s=max(dot(d,normalize(uSun)),0.0);
-c+=uSunC*(pow(s,2200.0)*2.2+pow(s,180.0)*0.12);
-if(y<0.0)c=mix(c,uHor*0.34,smoothstep(0.0,-0.38,y));
+float fbm(vec2 p){float a=0.5,s=0.0;for(int i=0;i<5;i++){s+=a*n2(p);p=p*2.04+vec2(17.1,9.2);a*=0.5;}return s;}
+void main(){vec3 d=normalize(vD);float y=d.y;vec3 sd=normalize(uSun);
+float s=max(dot(d,sd),0.0);
+/* rich tropical azure sky blooming clearly right above the horizon */
+vec3 c=mix(uHor,uTop*vec3(0.86,0.95,1.08),pow(smoothstep(-0.01,0.38,y),0.65));
+c+=uHor*0.07*exp(-abs(y)*8.5);
+c+=mix(uHor,uSunC,0.65)*pow(s,6.0)*0.18*(1.0-smoothstep(0.05,0.55,y));
+if(y>0.005){
+/* subtle high-altitude windswept cirrus wisps */
+vec2 cuv=d.xz/(y+0.20)*0.68+vec2(uTime*0.0014,-uTime*0.0008);
+float cir=smoothstep(0.54,0.86,fbm(cuv*vec2(1.4,4.2)+vec2(11.3,2.7)));
+c=mix(c,mix(uHor,uSunC,0.35),cir*0.24*smoothstep(0.01,0.12,y));
+/* sculpted cumulus banks visible right across the sailing horizon */
+vec2 uv=d.xz/(y+0.13)*0.34+vec2(uTime*0.0028,uTime*0.0014);
+vec2 sOff=normalize(sd.xz+vec2(0.001))*0.10;
+float n=fbm(uv*2.0)*0.68+fbm(uv*5.2+vec2(3.1,7.4))*0.32;
+float ns=fbm((uv+sOff)*2.0)*0.68+fbm((uv+sOff)*5.2+vec2(3.1,7.4))*0.32;
+float cov=smoothstep(0.38-uCloud*0.18,0.66,uCloud*0.44+n*0.76);
+float rim=smoothstep(0.0,0.42,n-ns)*0.70+0.30;
+float lit=clamp(smoothstep(0.24,0.80,n*0.55+rim*0.50),0.0,1.0);
+vec3 baseCol=mix(uTop*0.52,uHor*0.64,0.52);
+vec3 crestCol=mix(vec3(1.0,0.99,0.95),uSunC*1.12,0.28+0.32*pow(s,4.0));
+vec3 shade=mix(baseCol,crestCol,lit);
+float hFade=smoothstep(0.005,0.055,y);
+c=mix(c,shade,cov*clamp(uCloud*1.05,0.0,0.94)*hFade);}
+c+=uSunC*(pow(s,2200.0)*2.4+pow(s,160.0)*0.18);
+if(y<0.0)c=mix(c,uHor*0.32,smoothstep(0.0,-0.38,y));
 gl_FragColor=vec4(c,1.0);}`});
 skyScene.add(new THREE.Mesh(new THREE.SphereGeometry(100,32,16),skyMat));
 const skyDomeMat=skyMat.clone();skyDomeMat.uniforms=skyUni;skyDomeMat.depthWrite=false;skyDomeMat.fog=false;
@@ -8166,7 +8178,7 @@ if(storm){top.lerp(C('#3a434c'),0.65);hor.lerp(C('#6a747c'),0.6);}
 if(T&&T.k>0){top.lerp(T.topC,T.k);hor.lerp(T.horC,T.k);}
 skyUni.uTop.value.copy(top);skyUni.uHor.value.copy(hor);
 skyUni.uSun.value.copy(sunL);skyUni.uSunC.value.set(`rgb(${S.col[0]},${S.col[1]},${S.col[2]})`);
-skyUni.uCloud.value=storm?0.75:0.35;
+skyUni.uCloud.value=storm?0.85:0.68;
 if(envTex)envTex.dispose();
 envTex=pmrem.fromScene(skyScene,0,0.1,200).texture;
 scene.environment=envTex;
@@ -8230,7 +8242,7 @@ uW:{value:WV.map(w=>new THREE.Vector4(w[0],w[1],w[2],w[3]))},uWs:{value:WV.map(w
 uShore:{value:shoreTex},uShoreM:{value:shoreM},uShal:{value:C('#2fb3b8')},uNoise:{value:seaNoiseTex},uFoamC:{value:C('#eef7ff')},
 uSunDir:{value:new THREE.Vector3(0.5,0.8,-0.3).normalize()},uSunCol:{value:C('#fff4d8')},
 uReflect:{value:null},uScreenRes:{value:new THREE.Vector2(1,1)},uReflStrength:{value:0.85}};
-const seaMat=new THREE.MeshPhysicalMaterial({color:'#0a5068',roughness:0.20,metalness:0.0,envMapIntensity:0.62,specularIntensity:0.22,transparent:true});
+const seaMat=new THREE.MeshPhysicalMaterial({color:'#08435a',roughness:0.18,metalness:0.0,envMapIntensity:0.70,specularIntensity:0.28,transparent:true});
 const SEA_COMMON=`
 uniform float uTime;uniform float uAmp;uniform float uStorm;uniform vec4 uW[4];uniform float uWs[4];
 uniform sampler2D uShore;uniform vec4 uShoreM;uniform vec3 uShal;uniform sampler2D uNoise;uniform vec3 uFoamC;
@@ -8276,20 +8288,21 @@ vec3 ns0=texture2D(uNoise,vSeaW.xz*0.00055+vec2(uTime*0.002,-uTime*0.0015)).rgb;
 vec3 ns1=texture2D(uNoise,vSeaW.xz*0.0014+ns0.rg*0.18+vec2(-uTime*0.003,uTime*0.0022)).rgb;
 diffuseColor.rgb*=0.78+0.44*ns1.r;
 diffuseColor.rgb*=0.90+0.20*ns1.g;
-/* crests take a touch of warm transmitted light while troughs stay deep */
-diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.18,1.05,0.92),smoothstep(0.1,1.5,vSeaH)*0.45);
+/* crests take luminous emerald-turquoise subsurface glow while troughs stay deep */
+diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.12,1.28,1.16),smoothstep(0.15,1.6,vSeaH)*0.52);
 /* the shallows, following the real coast, plus gentle sunlight caustic shimmer */
-float shalMask=smoothstep(0.08,0.7,shr)*0.78;
+float shalMask=smoothstep(0.07,0.72,shr)*0.82;
 vec2 cauA=vSeaW.xz*0.011+vec2(uTime*0.018,-uTime*0.013);
 vec2 cauB=vSeaW.xz*0.014+vec2(-uTime*0.015,uTime*0.019);
 float cau=pow(clamp(1.0-abs(texture2D(uNoise,cauA).g-texture2D(uNoise,cauB).b)*2.6,0.0,1.0),3.0);
-vec3 shalCol=uShal*(1.0+0.28*cau*smoothstep(0.15,0.72,shr)*(1.0-uStorm*0.7));
+vec3 shalCol=uShal*(1.0+0.34*cau*smoothstep(0.15,0.72,shr)*(1.0-uStorm*0.7));
 diffuseColor.rgb=mix(diffuseColor.rgb,shalCol,shalMask);
-/* surf: breaking lines running in toward the beach + persistent shoreline foam collar */
-float band=smoothstep(0.55,0.76,shr)*(1.0-smoothstep(0.94,0.996,shr));
-float rip=0.5+0.5*sin(shr*42.0-uTime*1.3+ns1.g*5.0);
-float surf=band*smoothstep(0.42,0.94,rip);
-float collar=smoothstep(0.85,0.985,shr)*(0.60+0.40*ns1.b);
+/* double-crested breaking surf running into the beach + frothy shoreline collar */
+float band=smoothstep(0.50,0.74,shr)*(1.0-smoothstep(0.94,0.996,shr));
+float rip=0.5+0.5*sin(shr*46.0-uTime*1.35+ns1.g*5.2);
+float rip2=0.5+0.5*sin(shr*26.0-uTime*1.05+ns0.r*4.0);
+float surf=band*max(smoothstep(0.42,0.94,rip),smoothstep(0.58,0.96,rip2)*0.72);
+float collar=smoothstep(0.84,0.985,shr)*(0.66+0.34*ns1.b);
 /* whitecaps: lace-thin in calm seas, sprawling in storms, always broken up
    by finer noise so they read as foam rather than flat white paint */
 float fh=0.0;
@@ -8305,8 +8318,8 @@ float seaFoam=clamp(max(max(surf*0.88,collar*0.86),max(cap*0.55,streaks)),0.0,1.
 seaFoam*=0.62+0.38*texture2D(uNoise,vSeaW.xz*0.033+vec2(uTime*0.008,-uTime*0.006)).b;
 diffuseColor.rgb=mix(diffuseColor.rgb,uFoamC,seaFoam);`)
 .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
-{float fd=1.0-smoothstep(900.0,2600.0,length(vSeaW-cameraPosition));
-vec2 rg=sRipple(vSeaW.xz,uTime)*0.044*fd*(1.0+0.6*uStorm)*(1.0-0.68*smoothstep(0.2,0.8,seaShore(vSeaW.xz)));
+{float fd=1.0-smoothstep(1050.0,2900.0,length(vSeaW-cameraPosition));
+vec2 rg=sRipple(vSeaW.xz,uTime)*0.056*fd*(1.0+0.6*uStorm)*(1.0-0.64*smoothstep(0.2,0.8,seaShore(vSeaW.xz)));
 normal=normalize(normal+(viewMatrix*vec4(-rg.x,0.0,-rg.y,0.0)).xyz);
 /* sharp sun glitter on the ripple facets: tiny, bright, distance-faded */
 vec3 sunV=normalize((viewMatrix*vec4(uSunDir,0.0)).xyz);vec3 viewV=normalize(vViewPosition);
@@ -8425,24 +8438,28 @@ float lHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float lNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
 return mix(mix(lHash(i),lHash(i+vec2(1,0)),f.x),mix(lHash(i+vec2(0,1)),lHash(i+vec2(1,1)),f.x),f.y);}`)
 .replace('#include <color_fragment>',`#include <color_fragment>
-float wet=1.0-smoothstep(0.0,1.6,vLandW.y);
-float beach=smoothstep(-0.4,0.5,vLandW.y)*(1.0-smoothstep(2.6,4.2,vLandW.y));
-float rip=sin(vLandW.x*1.15+vLandW.z*0.85+lNoise(vLandW.xz*0.18)*3.0);
-diffuseColor.rgb*=1.0-wet*0.18+beach*rip*0.055;
-float grain=lNoise(vLandW.xz*0.22)*0.65+lNoise(vLandW.xz*0.65)*0.35;
+float wet=1.0-smoothstep(0.0,1.8,vLandW.y);
+float beach=smoothstep(-0.4,0.5,vLandW.y)*(1.0-smoothstep(2.8,4.4,vLandW.y));
+float rip=sin(vLandW.x*1.25+vLandW.z*0.92+lNoise(vLandW.xz*0.18)*3.2);
+diffuseColor.rgb*=1.0-wet*0.24+beach*rip*0.065;
+float grain=lNoise(vLandW.xz*0.24)*0.6+lNoise(vLandW.xz*0.72)*0.4;
 float sandMask=1.0-smoothstep(3.4,4.2,vLandW.y);
-float speck=lNoise(vLandW.xz*2.3)*0.6+lNoise(vLandW.xz*5.1)*0.4;
-diffuseColor.rgb*=1.0+(speck-0.5)*0.18*sandMask;
-diffuseColor.rgb*=mix(1.0,0.84+0.30*grain,smoothstep(3.0,5.5,vLandW.y));
-float cliff=smoothstep(0.84,0.62,clamp(vLandN.y,0.0,1.0))*smoothstep(2.8,7.5,vLandW.y);
-float strata=0.5+0.5*sin(vLandW.y*1.7+lNoise(vLandW.xz*0.09)*3.5);
-vec3 cliffCol=mix(vec3(0.30,0.27,0.24),vec3(0.49,0.45,0.40),strata)*(0.85+0.3*grain);
-diffuseColor.rgb=mix(diffuseColor.rgb,cliffCol,cliff*0.72);
-/* pull the vegetation out of neon territory and give grass a little depth */
-float veg=smoothstep(3.2,5.8,vLandW.y)*(1.0-cliff);
+float speck=lNoise(vLandW.xz*2.6)*0.55+lNoise(vLandW.xz*6.2)*0.45;
+diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.04,0.94,0.82),wet*0.32);
+diffuseColor.rgb*=1.0+(speck-0.5)*0.24*sandMask;
+diffuseColor.rgb*=mix(1.0,0.80+0.36*grain,smoothstep(2.9,5.4,vLandW.y));
+float cliff=smoothstep(0.86,0.60,clamp(vLandN.y,0.0,1.0))*smoothstep(2.5,7.2,vLandW.y);
+float strata=0.5+0.5*sin(vLandW.y*1.9+lNoise(vLandW.xz*0.10)*4.0);
+float crev=smoothstep(0.32,0.72,lNoise(vLandW.xz*0.55+vec2(vLandW.y*0.2,0.0)));
+vec3 cliffCol=mix(vec3(0.24,0.22,0.19),vec3(0.50,0.45,0.38),strata)*(0.78+0.36*grain)*(0.82+0.24*crev);
+diffuseColor.rgb=mix(diffuseColor.rgb,cliffCol,cliff*0.78);
+/* rich meadow mottling: sunlit olive, deeper emerald & warm dry-grass patches */
+float veg=smoothstep(3.2,5.6,vLandW.y)*(1.0-cliff);
+float mPatch=lNoise(vLandW.xz*0.055+vec2(3.1,7.7));
 float lum=dot(diffuseColor.rgb,vec3(0.2126,0.7152,0.0722));
-diffuseColor.rgb=mix(diffuseColor.rgb,vec3(lum)*vec3(0.94,1.0,0.93),veg*0.16);
-diffuseColor.rgb*=mix(0.93,1.06,lNoise(vLandW.xz*0.045+vec2(3.1,7.7)))*veg+ (1.0-veg);
+vec3 vegTint=mix(vec3(0.82,0.96,0.78),vec3(1.08,1.02,0.80),smoothstep(0.35,0.75,mPatch));
+diffuseColor.rgb=mix(diffuseColor.rgb,vec3(lum)*vegTint*1.04,veg*0.34);
+diffuseColor.rgb*=mix(0.84,1.12,mPatch)*veg+(1.0-veg);
 /* Light moving through the clear shallows lands in bright networks on the
    submerged sand. Only the underwater skirt of each island gets them. */
 float underW=1.0-smoothstep(-0.8,0.6,vLandW.y);
@@ -8462,12 +8479,12 @@ roughnessFactor=mix(0.84+0.14*grR,0.26,wetR);}`)
    that colours the ground, so slopes catch the light as the view moves */
 .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
 {float me=0.42;float kh0=lNoise(vLandW.xz*0.55),khx=lNoise((vLandW.xz+vec2(me,0.0))*0.55),khz=lNoise((vLandW.xz+vec2(0.0,me))*0.55);
-float kk=0.32*mix(0.32,1.0,smoothstep(2.6,5.5,vLandW.y))*(1.0-smoothstep(0.9,0.7,vLandN.y));
+float kk=0.52*mix(0.36,1.0,smoothstep(2.4,5.2,vLandW.y))*(1.0-smoothstep(0.9,0.68,vLandN.y));
 vec3 wn=normalize(vLandN+vec3((kh0-khx)*kk,0.0,(kh0-khz)*kk));
 normal=normalize((viewMatrix*vec4(wn,0.0)).xyz);}`);};
 const leafMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.8,side:THREE.DoubleSide,envMapIntensity:0.5});
 const propMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.9,envMapIntensity:0.5});
-const fortGunMat=new THREE.MeshStandardMaterial({vertexColors:true,metalness:0.5,roughness:0.45,envMapIntensity:0.8});
+const fortGunMat=new THREE.MeshStandardMaterial({vertexColors:true,metalness:0.68,roughness:0.42,envMapIntensity:0.9});
 const iceMat=new THREE.MeshStandardMaterial({color:'#cfeaf7',vertexColors:true,roughness:0.22,metalness:0.06,envMapIntensity:0.85});
 const lavaMat=new THREE.MeshBasicMaterial({color:new THREE.Color('#ff681e').multiplyScalar(2.2)});
 const stoneTex=canvasTex(1024,512,(g,w,h)=>{g.scale(2,2);w=512;h=256;
@@ -8543,8 +8560,10 @@ float jy=1.0-smoothstep(0.025,0.075,min(fy,1.0-fy));
 float jx=1.0-smoothstep(0.02,0.055,min(fx,1.0-fx));
 stoneJoint=max(jx,jy);
 float bt=stoneHash(vec2(floor(bx),row));
-diffuseColor.rgb*=mix(0.90+bt*0.18,0.62,stoneJoint*0.65);
-diffuseColor.rgb*=0.95+0.10*stoneHash(floor(vec2(bx,fy*6.0))+row);}`)
+float damp=1.0-smoothstep(9.0,15.5,vStoneW.y);
+diffuseColor.rgb*=mix(0.88+bt*0.22,0.52,stoneJoint*0.72);
+diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(0.76,0.82,0.68),damp*0.28);
+diffuseColor.rgb*=0.94+0.12*stoneHash(floor(vec2(bx,fy*6.0))+row);}`)
 .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,1.0,stoneJoint);');}
 stoneMat.onBeforeCompile=stoneDetailShader;ruinMat.onBeforeCompile=stoneDetailShader;
 const pierTex=canvasTex(512,256,(g,w,h)=>{g.scale(2,2);w=256;h=128;g.fillStyle='#4a3624';g.fillRect(0,0,w,h);
@@ -8666,20 +8685,21 @@ function addTree(solid,leaves,kind,x,y,z,H,lean,seed,B){
 const dir=pseudo(seed*1.7)*TAU,lx=Math.cos(dir)*lean,lz=Math.sin(dir)*lean;
 const G=C(B.green);
 if(kind==='palm'){
-/* ringed, curving trunk */
-const trunkC=C('#7a5634'),segs=7,tr=H*0.04;let prev=new THREE.Vector3(x,y-1.5,z);
-for(let i=1;i<=segs;i++){const t=i/segs;const p=new THREE.Vector3(x+lx*H*0.6*t*t,y+H*t,z+lz*H*0.6*t*t);
-solid.push({g:rod(prev,p,tr*(1.3-(i-1)/segs*0.45)*(i===1?1.35:1),tr*(1.3-t*0.45),6),c:trunkC.clone().multiplyScalar(i===1?0.68:(i%2?1:0.8))});prev=p;}
-solid.push({g:new THREE.IcosahedronGeometry(H*0.06,0),m:place(prev.x,prev.y,prev.z,0,1,0.8,1),c:C('#6b4a2a')});
-for(let k=0;k<4;k++){const a=seed+k*1.7;solid.push({g:new THREE.IcosahedronGeometry(H*0.03,0),m:place(prev.x+Math.cos(a)*H*0.05,prev.y-H*0.05,prev.z+Math.sin(a)*H*0.05,0),c:C(k%2?'#5a3d1c':'#7a8a2a')});}
-const base=G.clone().offsetHSL(0.02,0.05,-0.05),tip=G.clone().offsetHSL(0.04,0.12,0.1);
-const nf=9+Math.floor(pseudo(seed*3.1)*3);
-for(let f=0;f<nf;f++){const a=f/nf*TAU+seed+pseudo(seed+f)*0.4,young=f%4===0;
-const el=young?0.95:0.4-pseudo(seed+f*2)*0.45;
-leaves.push({g:frondGeo(H*(young?0.4:0.6+pseudo(seed+f*7)*0.1),H*0.17,young?0.25:0.62,12,base,tip),
-m:place(prev.x,prev.y,prev.z,-a,1,1,1,(pseudo(seed+f*5)-0.5)*0.5,el),sw:(young?0.5:1)*H/38});}
+/* ringed, curving trunk with dark crownshaft & coconut cluster */
+const trunkC=C('#7b5532'),segs=9,tr=H*0.042;let prev=new THREE.Vector3(x,y-1.5,z);
+for(let i=1;i<=segs;i++){const t=i/segs;const p=new THREE.Vector3(x+lx*H*0.64*t*t,y+H*t,z+lz*H*0.64*t*t);
+solid.push({g:rod(prev,p,tr*(1.38-(i-1)/segs*0.48)*(i===1?1.32:1),tr*(1.38-t*0.48),7),c:trunkC.clone().multiplyScalar(i===1?0.64:(i%2?1.04:0.78))});prev=p;}
+solid.push({g:new THREE.CylinderGeometry(H*0.044,H*0.056,H*0.07,7),m:place(prev.x,prev.y-H*0.02,prev.z,0),c:C('#4a5c2a')});
+solid.push({g:new THREE.IcosahedronGeometry(H*0.058,0),m:place(prev.x,prev.y,prev.z,0,1,0.8,1),c:C('#634326')});
+for(let k=0;k<6;k++){const a=seed+k*1.08;solid.push({g:new THREE.IcosahedronGeometry(H*0.032,0),m:place(prev.x+Math.cos(a)*H*0.054,prev.y-H*0.055,prev.z+Math.sin(a)*H*0.054,0),c:C(k%2?'#523718':'#6e7e28')});}
+const base=G.clone().offsetHSL(0.02,0.06,-0.08),tip=G.clone().offsetHSL(0.04,0.14,0.10);
+const nf=12+Math.floor(pseudo(seed*3.1)*3);
+for(let f=0;f<nf;f++){const a=f/nf*TAU+seed+pseudo(seed+f)*0.34,young=f%4===0;
+const el=young?0.92:0.42-pseudo(seed+f*2)*0.48;
+leaves.push({g:frondGeo(H*(young?0.44:0.66+pseudo(seed+f*7)*0.12),H*0.185,young?0.24:0.64,14,base,tip),
+m:place(prev.x,prev.y,prev.z,-a,1,1,1,(pseudo(seed+f*5)-0.5)*0.48,el),sw:(young?0.5:1)*H/36});}
 const dB=C('#7a5a30'),dT=C('#b08a4a');
-for(let f=0;f<2;f++){const a=seed+f*2.9+0.7;leaves.push({g:frondGeo(H*0.5,H*0.12,0.3,10,dB,dT,true),m:place(prev.x,prev.y-H*0.03,prev.z,-a,1,1,1,0,-1.15),sw:0.3});}}
+for(let f=0;f<3;f++){const a=seed+f*2.1+0.7;leaves.push({g:frondGeo(H*0.52,H*0.13,0.32,11,dB,dT,true),m:place(prev.x,prev.y-H*0.03,prev.z,-a,1,1,1,0,-1.15),sw:0.32});}}
 else if(kind==='conifer'){
 const snow=B.particle==='snow',trunkC=C('#4a3a2a');
 solid.push({g:rod(new THREE.Vector3(x,y-1,z),new THREE.Vector3(x+lx*H*0.03,y+H*0.24,z+lz*H*0.03),H*0.052,H*0.038,5),c:trunkC.clone().multiplyScalar(0.72)});
@@ -8859,9 +8879,10 @@ const carG=merge([{g:new THREE.BoxGeometry(fs*0.15,fs*0.05,fs*0.1),m:place(-fs*0
 {g:new THREE.CylinderGeometry(fs*0.03,fs*0.03,fs*0.012,10),m:place(fs*0.035,fs*0.028,-fs*0.056,0,1,1,1,Math.PI/2,0),c:C('#2a2016')},
 {g:new THREE.CylinderGeometry(fs*0.026,fs*0.026,fs*0.012,10),m:place(-fs*0.07,fs*0.024,fs*0.056,0,1,1,1,Math.PI/2,0),c:C('#2a2016')},
 {g:new THREE.CylinderGeometry(fs*0.026,fs*0.026,fs*0.012,10),m:place(-fs*0.07,fs*0.024,-fs*0.056,0,1,1,1,Math.PI/2,0),c:C('#2a2016')}]);
-const barG=merge([{g:(()=>{const g=new THREE.CylinderGeometry(fs*0.024,fs*0.036,fs*0.27,10);g.rotateZ(-Math.PI/2);g.translate(fs*0.08,0,0);return g;})(),c:C('#26282c')},
-{g:(()=>{const g=new THREE.CylinderGeometry(fs*0.03,fs*0.03,fs*0.02,10);g.rotateZ(-Math.PI/2);g.translate(fs*0.215,0,0);return g;})(),c:C('#1a1c1f')},
-{g:new THREE.SphereGeometry(fs*0.036,8,6),m:place(-fs*0.055,0,0,0),c:C('#1a1c1f')}]);
+const barG=merge([{g:(()=>{const g=new THREE.CylinderGeometry(fs*0.020,fs*0.036,fs*0.28,10);g.rotateZ(-Math.PI/2);g.translate(fs*0.08,0,0);return g;})(),c:C('#26282e')},
+{g:(()=>{const g=new THREE.TorusGeometry(fs*0.027,fs*0.006,5,10);g.rotateY(Math.PI/2);g.translate(fs*0.215,0,0);return g;})(),c:C('#181a1e')},
+{g:(()=>{const g=new THREE.TorusGeometry(fs*0.032,fs*0.005,5,10);g.rotateY(Math.PI/2);g.translate(fs*0.06,0,0);return g;})(),c:C('#181a1e')},
+{g:new THREE.SphereGeometry(fs*0.032,8,6),m:place(-fs*0.065,0,0,0),c:C('#1a1c20')}]);
 const guns=[];
 for(let i=0;i<5;i++){const a=lobe(i);for(const sd of [-1,1]){const base=a+sd*0.32;
 const gx=Math.cos(a)*fs*0.84+Math.sin(a)*sd*fs*0.1,gz=-Math.sin(a)*fs*0.84+Math.cos(a)*sd*fs*0.1;
@@ -8955,15 +8976,19 @@ extras.vents.push([vx,vy+3,vz]);}}
 if(B.particle==='ghost'){for(let i=0;i<3;i++){const a=pseudo(isl.seed+i*27.1)*TAU,d=r*(0.25+pseudo(i*5.3)*0.4),mx=Math.cos(a)*d,mz=Math.sin(a)*d,my=hAt(mx,mz);
 if(my<5.5||!clearOf(mx,mz))continue;
 solid.push({g:new THREE.BoxGeometry(3.2,9+pseudo(i)*5,1.8),m:place(mx,my+3.5,mz,a,(1),1,1,(pseudo(i)-0.5)*0.22,(pseudo(i+2)-0.5)*0.18),c:C('#5a5e68')});}}
-/* neutral huts with stilts, doorway & campfire ring */
+/* neutral huts with stilts, timber porch step, shuttered windows, thatched eaves & ridge beam */
 if(plan.huts){for(let i=0;i<plan.huts;i++){const a=pseudo(isl.seed+i*17)*TAU,d=r*(0.2+pseudo(isl.seed+i*23)*0.3),x=Math.cos(a)*d,z=Math.sin(a)*d;
-if(!clearOf(x,z))continue;const y=hAt(x,z),s=r*0.06;
-solid.push({g:new THREE.BoxGeometry(s*1.5,s,s),m:place(x,y+s*0.65,z,a),c:C(B.sand).offsetHSL(0,-0.1,0.06)});
-for(const sx of [-0.55,0.55])for(const sz of [-0.35,0.35])
-solid.push({g:new THREE.CylinderGeometry(0.4,0.4,s*0.5,5),m:place(x+Math.cos(a)*s*sx-Math.sin(a)*s*sz,y+s*0.15,z-Math.sin(a)*s*sx-Math.cos(a)*s*sz,0),c:C('#4a331d')});
-solid.push({g:new THREE.BoxGeometry(s*0.36,s*0.55,0.4),m:place(x-Math.sin(a)*s*0.51,y+s*0.42,z-Math.cos(a)*s*0.51,a),c:C('#1f150d')});
-solid.push({g:new THREE.ConeGeometry(s*1.15,s*0.95,4),m:place(x,y+s*1.6,z,a+Math.PI/4,1.25,1,0.85),c:C('#6b4a28')});
-if(i===0){const fx0=x-Math.sin(a)*s*1.35,fz0=z-Math.cos(a)*s*1.35,fy0=hAt(fx0,fz0);
+if(!clearOf(x,z))continue;const y=hAt(x,z),s=r*0.06,ca=Math.cos(a),sa=Math.sin(a);
+solid.push({g:new THREE.BoxGeometry(s*1.55,s*1.02,s*1.04),m:place(x,y+s*0.66,z,a),c:C(B.sand).offsetHSL(0,-0.08,0.05)});
+solid.push({g:new THREE.BoxGeometry(s*1.65,s*0.14,s*1.14),m:place(x,y+s*0.18,z,a),c:C('#4a331e')});
+for(const sx of [-0.6,0.6])for(const sz of [-0.38,0.38])
+solid.push({g:new THREE.CylinderGeometry(0.42,0.42,s*0.5,6),m:place(x+ca*s*sx-sa*s*sz,y+s*0.15,z-sa*s*sx-ca*s*sz,0),c:C('#4a331d')});
+solid.push({g:new THREE.BoxGeometry(s*0.38,s*0.58,0.42),m:place(x-sa*s*0.53,y+s*0.44,z-ca*s*0.53,a),c:C('#1f150d')});
+solid.push({g:new THREE.BoxGeometry(s*0.52,s*0.14,s*0.36),m:place(x-sa*s*0.72,y+s*0.16,z-ca*s*0.72,a),c:C('#5a3c22')});
+for(const ws of [-0.52,0.52])solid.push({g:new THREE.BoxGeometry(s*0.26,s*0.28,0.36),m:place(x+ca*s*ws-sa*s*0.52,y+s*0.72,z-sa*s*ws-ca*s*0.52,a),c:C('#2a1e12')});
+solid.push({g:new THREE.ConeGeometry(s*1.28,s*1.02,4),m:place(x,y+s*1.64,z,a+Math.PI/4,1.32,1,0.92),c:C(i%2?'#6f4d28':'#5e4224')});
+solid.push({g:new THREE.BoxGeometry(s*1.38,s*0.14,s*0.16),m:place(x,y+s*2.10,z,a),c:C('#3e2a16')});
+if(i===0){const fx0=x-sa*s*1.35,fz0=z-ca*s*1.35,fy0=hAt(fx0,fz0);
 for(let k=0;k<6;k++){const ka=k*TAU/6;solid.push({g:rockGeo(0.9,k+i),m:place(fx0+Math.cos(ka)*1.8,fy0+0.2,fz0+Math.sin(ka)*1.8,ka),c:C('#5a554e')});}
 solid.push({g:new THREE.IcosahedronGeometry(1.1,0),m:place(fx0,fy0+0.4,fz0,0,1,0.45,1),c:C('#ff7420')});
 extras.campfires.push([fx0,fy0+1.1,fz0]);}}}
@@ -8991,19 +9016,26 @@ for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*Math.max(2,Math.round((L+12)/12
 const dm=new THREE.Mesh(dg,pierMat);dm.position.set(jx*(sr-6+L/2),3.4,jz*(sr-6+L/2));dm.rotation.y=-ja;
 dm.castShadow=true;dm.receiveShadow=true;grp.add(dm);}
 for(let i=0;i<=5;i++){const d=sr+i*L/5-4;for(const sgn of [-1,1]){const px=jx*d-jz*sgn*r*0.05,pz=jz*d+jx*sgn*r*0.05;
-solid.push({g:new THREE.CylinderGeometry(0.9,0.9,10,5),m:place(px,-1.5,pz,0),c:C('#4a3a26')});
-if(i%2===0)solid.push({g:new THREE.CylinderGeometry(0.7,0.85,1.8,6),m:place(px,4.8,pz,0),c:C('#36281a')});}}
-/* dockside crates, barrels, jib crane & pier lantern at pier head */
+solid.push({g:new THREE.CylinderGeometry(0.92,0.92,10,6),m:place(px,-1.5,pz,0),c:C('#4a3a26')});
+if(i%2===0){solid.push({g:new THREE.CylinderGeometry(0.72,0.88,1.9,7),m:place(px,4.85,pz,0),c:C('#36281a')});
+solid.push({g:new THREE.TorusGeometry(0.86,0.16,5,10),m:place(px,4.45,pz,0,1,1,1,Math.PI/2,0),c:C('#a68f66')});}}
+if(i<5){const d2=sr+(i+1)*L/5-4;
+solid.push({g:rod(new THREE.Vector3(jx*d-jz*r*0.05,2.2,jz*d+jx*r*0.05),new THREE.Vector3(jx*d2+jz*r*0.05,-0.5,jz*d2-jx*r*0.05),0.32,0.32,4),c:C('#3c2c1b')});}}
+/* dockside crates, twin barrels, jib crane with hanging rope/hook & pier lantern */
 {const pd=sr+L-4,hx=jx*pd,hz=jz*pd;
 solid.push({g:new THREE.BoxGeometry(3.2,2.6,3.2),m:place(hx-jz*pw*0.24,5.4,hz+jx*pw*0.24,-ja+0.2),c:C('#8a663e')});
 solid.push({g:new THREE.BoxGeometry(2.4,2.2,2.4),m:place(hx-jx*4-jz*pw*0.22,5.2,hz-jz*4+jx*pw*0.22,-ja-0.3),c:C('#755330')});
-solid.push({g:new THREE.CylinderGeometry(1.1,1.1,2.6,7),m:place(hx-jx*2+jz*pw*0.26,5.4,hz-jz*2-jx*pw*0.26,0),c:C('#684628')});
+solid.push({g:new THREE.CylinderGeometry(1.1,1.1,2.6,8),m:place(hx-jx*2+jz*pw*0.26,5.4,hz-jz*2-jx*pw*0.26,0),c:C('#684628')});
+solid.push({g:new THREE.CylinderGeometry(1.0,1.0,2.4,8),m:place(hx-jx*4.6+jz*pw*0.18,5.3,hz-jz*4.6-jx*pw*0.18,0),c:C('#5a3d24')});
 const cx=hx+jz*pw*0.36,cz=hz-jx*pw*0.36;
-solid.push({g:new THREE.CylinderGeometry(0.6,0.75,9.5,6),m:place(cx,8.5,cz,0),c:C('#5a4024')});
-solid.push({g:rod(new THREE.Vector3(cx,11.5,cz),new THREE.Vector3(cx+jx*7,14.5,cz+jz*7),0.45,0.35,5),c:C('#5a4024')});
+solid.push({g:new THREE.CylinderGeometry(0.62,0.78,9.8,7),m:place(cx,8.6,cz,0),c:C('#5a4024')});
+solid.push({g:rod(new THREE.Vector3(cx,11.6,cz),new THREE.Vector3(cx+jx*7.4,14.8,cz+jz*7.4),0.46,0.34,6),c:C('#5a4024')});
+solid.push({g:rod(new THREE.Vector3(cx+jx*7.2,14.7,cz+jz*7.2),new THREE.Vector3(cx+jx*7.2,9.2,cz+jz*7.2),0.12,0.12,4),c:C('#a68f66')});
+solid.push({g:new THREE.BoxGeometry(0.95,0.95,0.95),m:place(cx+jx*7.2,8.8,cz+jz*7.2,0),c:C('#24262b')});
 const lx=hx-jz*pw*0.42,lz=hz+jx*pw*0.42;
-solid.push({g:new THREE.CylinderGeometry(0.35,0.45,7.5,5),m:place(lx,7.6,lz,0),c:C('#362a1e')});
-solid.push({g:new THREE.BoxGeometry(1.4,1.6,1.4),m:place(lx,11.6,lz,-ja),c:C('#ffcf6a')});
+solid.push({g:new THREE.CylinderGeometry(0.35,0.45,7.6,6),m:place(lx,7.6,lz,0),c:C('#362a1e')});
+solid.push({g:new THREE.BoxGeometry(1.5,1.7,1.5),m:place(lx,11.7,lz,-ja),c:C('#ffcf6a')});
+solid.push({g:new THREE.ConeGeometry(1.3,0.9,4),m:place(lx,12.9,lz,-ja+Math.PI/4),c:C('#2a2218')});
 extras.pierLamp=[lx,11.6,lz];}
 for(let i=0;i<2;i++){const d=sr+L*(0.35+i*0.4),side=(i?-1:1)*r*0.14,bx=jx*d-jz*side,bz=jz*d+jx*side;
 solid.push({g:new THREE.CapsuleGeometry(r*0.022,r*0.075,2,6),m:place(bx,0.8,bz,-ja,1,0.55,1,0,Math.PI/2),c:C('#7a542e')});
