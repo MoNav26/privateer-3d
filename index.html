@@ -3065,7 +3065,7 @@ mousePos.x=e.clientX;mousePos.y=e.clientY;mousePos.valid=true;
 if(gameState!==STATE.PLAYING){hoverKey=null;canvas.style.cursor='default';return;}
 if(camView!==0&&use3DView()&&!showHelp){
 const nx=(e.clientX/Math.max(1,W))*2-1,ny=(e.clientY/Math.max(1,H))*2-1;
-lookYawT=-nx*2.55;
+lookYawT=-nx*(camView===1?2.05:2.55);
 lookPitchT=clamp(-ny*0.58-(camView===2?0.22:(camView===1?0.30:0.26)),-0.68,0.62);}
 hoverKey=hudHit(e.clientX,e.clientY);
 canvas.style.cursor=hoverKey?'pointer':'crosshair';});
@@ -9084,9 +9084,9 @@ for(let j=0;j<NP-1;j++)I.push(c0,j+1,j);
 const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(UV,2));
 g.setIndex(I);g.computeVertexNormals();return g;}
 function deckGeo(F,t0,t1,lift,inset){
-const P=[],UV=[],I=[];const n=12;
+const P=[],UV=[],I=[];const n=16;
 for(let i=0;i<=n;i++){const t=t0+(t1-t0)*i/n,x=F.xF(t),w=F.bF(t)*F.fV(0.92)*inset,y=F.sF(t)-1.3+lift;
-P.push(x,y,-w,x,y,w);UV.push(t*3,0,t*3,1);}
+P.push(x,y,-w,x,y,w);UV.push(x/34,-w/22,x/34,w/22);}
 for(let i=0;i<n;i++){const a=i*2;I.push(a,a+1,a+2,a+1,a+3,a+2);}
 const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(UV,2));
 g.setIndex(I);g.computeVertexNormals();return g;}
@@ -9211,86 +9211,87 @@ for(let hh=0.6;hh<18;hh+=0.95)g.fillStyle='rgba(215,215,215,0.55)',g.fillRect(0,
 g.fillStyle='#8a8a8a';g.fillRect(0,Y(4.7),w,Y(3.3)-Y(4.7));g.fillRect(0,Y(11.2),w,Y(10.6)-Y(11.2));
 g.fillStyle='#d0d0d0';g.fillRect(0,Y(15.4),w,Y(10.6)-Y(15.4));});
 hullRoughTex.colorSpace=THREE.NoColorSpace;
-const deckTex=canvasTex(1024,1024,(g,w,h)=>{g.scale(4,4);w=256;h=256;g.fillStyle='#4a3118';g.fillRect(0,0,w,h);
+const deckTex=canvasTex(1024,1024,(g,w,h)=>{g.scale(2,2);w=512;h=512;g.fillStyle='#2a1d12';g.fillRect(0,0,w,h);
+/* 32 fine weathered teak strakes with subtle oakum caulk lines & staggered butts */
 const ph=16;
-for(let row=0;row*ph<h;row++){const y=row*ph,s=0.84+pseudo(row*3.7)*0.28;
-const r=Math.round(168*s),gr=Math.round(121*s),bl=Math.round(72*s);
-g.fillStyle=`rgb(${r},${gr},${bl})`;g.fillRect(0,y+1.1,w,ph-2.2);
-/* sun-bleached beveled edges + layered wood-grain fibers */
-g.fillStyle='rgba(255,232,192,0.14)';g.fillRect(0,y+1.2,w,1.1);
-g.fillStyle='rgba(24,13,6,0.32)';g.fillRect(0,y+ph-2.2,w,1.3);
-for(let k=0;k<18;k++){const gy=y+2.0+pseudo(row*2.3+k*3.1)*12.0,gl=18+pseudo(row*1.7+k*5.3)*120;
-g.fillStyle=k%3===0?'rgba(255,236,196,0.085)':'rgba(58,34,14,0.105)';
-g.fillRect(pseudo(row*4.1+k*7.3)*w,gy,gl,0.65);}
-g.fillStyle='rgba(20,12,5,0.65)';g.fillRect(0,y+0.1,w,1.15);
-const bx=((row*0.37)%1)*w;g.fillStyle='rgba(20,12,5,0.65)';g.fillRect(bx,y+1.1,1.3,ph-2.2);
-/* paired wooden treenail bungs with iron center pins */
-for(const ny of [y+4.2,y+ph-5.2])for(const nx of [bx+3.8,bx+8.2,w*0.5+((row*0.23)%1)*w*0.4]){
-g.fillStyle='rgba(26,15,8,0.62)';g.beginPath();g.arc(nx,ny,1.35,0,TAU);g.fill();
-g.fillStyle='rgba(222,194,148,0.42)';g.beginPath();g.arc(nx-0.25,ny-0.25,0.75,0,TAU);g.fill();
-g.fillStyle='rgba(36,24,16,0.7)';g.fillRect(nx-0.25,ny-0.25,0.5,0.5);}
-if(pseudo(row*9.3)>0.58){const kx=20+pseudo(row*5.1)*w*0.75,ky=y+5+pseudo(row*2.7)*5.5;
-g.fillStyle='rgba(52,30,12,0.38)';g.beginPath();g.ellipse(kx,ky,3.2,1.9,0,0,TAU);g.fill();
-g.fillStyle='rgba(148,104,58,0.34)';g.beginPath();g.ellipse(kx,ky,1.4,0.8,0,0,TAU);g.fill();}}
-/* salt bloom, tar specks & saltwater damp patches */
-for(let i=0;i<260;i++){const px=pseudo(i*7.3)*w,py=pseudo(i*3.1)*h;g.fillStyle=i%3===0?'rgba(244,234,212,0.07)':'rgba(26,15,7,0.09)';
-g.fillRect(px,py,1.5+pseudo(i*2.1)*9,0.8+pseudo(i*4.3)*2.2);}
-{const wet=g.createRadialGradient(w*0.22,h*0.78,2,w*0.22,h*0.78,w*0.32);wet.addColorStop(0,'rgba(22,18,14,0.22)');wet.addColorStop(1,'rgba(22,18,14,0)');g.fillStyle=wet;g.fillRect(0,0,w,h);}
+for(let row=0;row*ph<h;row++){const y=row*ph,s=0.80+pseudo(row*4.7+1.1)*0.26,cool=pseudo(row*9.1)>0.65?8:0;
+const r=Math.round((138-cool)*s),gr=Math.round((102-cool*0.6)*s),bl=Math.round((68+cool*0.4)*s);
+g.fillStyle=`rgb(${r},${gr},${bl})`;g.fillRect(0,y+0.7,w,ph-1.4);
+/* subtle sun-weathered plank camber highlight & lower bevel */
+g.fillStyle='rgba(245,222,188,0.09)';g.fillRect(0,y+0.9,w,1.6);
+g.fillStyle='rgba(28,18,10,0.20)';g.fillRect(0,y+ph-1.8,w,1.1);
+/* fine continuous wood grain fibers & occasional cathedral arches */
+for(let k=0;k<22;k++){const gy=y+1.2+pseudo(row*2.3+k*3.7)*(ph-2.8),gl=42+pseudo(row*1.7+k*5.3)*180;
+const gx=pseudo(row*4.1+k*7.3)*w;
+g.fillStyle=k%3===0?'rgba(240,214,174,0.065)':'rgba(48,30,15,0.095)';
+g.fillRect(gx,gy,gl,0.7);if(gx+gl>w)g.fillRect(0,gy,gx+gl-w,0.7);}
+/* fine oakum caulking seam */
+g.fillStyle='rgba(24,15,9,0.72)';g.fillRect(0,y,w,0.85);
+/* 2 staggered plank butt joints per row with subtle tiny treenail pairs */
+for(let j=0;j<2;j++){const bx=(((row*0.37+j*0.5+pseudo(row*3.1+j)*0.08)%1)*w);
+g.fillStyle='rgba(24,15,9,0.68)';g.fillRect(bx,y+0.7,0.95,ph-1.4);
+g.fillStyle='rgba(0,0,0,0.045)';g.fillRect(bx+1,y+0.7,26,ph-1.4);
+for(const side of [-3.2,3.2])for(const ny of [y+4.4,y+ph-4.4]){
+g.fillStyle='rgba(44,29,16,0.52)';g.beginPath();g.arc(bx+side,ny,0.85,0,TAU);g.fill();
+g.fillStyle='rgba(196,166,126,0.28)';g.fillRect(bx+side-0.4,ny-0.4,0.6,0.6);}}
+if(pseudo(row*11.3)>0.72){const kx=24+pseudo(row*5.9)*(w-48),ky=y+4.5+pseudo(row*2.7)*(ph-9);
+g.fillStyle='rgba(46,28,14,0.28)';g.beginPath();g.ellipse(kx,ky,4.2,1.6,0,0,TAU);g.fill();
+g.fillStyle='rgba(116,84,52,0.22)';g.beginPath();g.ellipse(kx,ky,1.8,0.7,0,0,TAU);g.fill();}}
+/* subtle weathered salt-spray sheen, foot-traffic scuff & damp darkening */
+for(let i=0;i<420;i++){const px=pseudo(i*7.3)*w,py=pseudo(i*3.1)*h;
+g.fillStyle=i%3===0?'rgba(232,222,202,0.038)':'rgba(30,19,10,0.048)';
+g.fillRect(px,py,3+pseudo(i*2.1)*18,0.8+pseudo(i*4.3)*2.0);}
+{const wet=g.createRadialGradient(w*0.32,h*0.72,6,w*0.32,h*0.72,w*0.35);wet.addColorStop(0,'rgba(24,18,12,0.14)');wet.addColorStop(1,'rgba(24,18,12,0)');g.fillStyle=wet;g.fillRect(0,0,w,h);}
 },true);
-const deckBumpTex=canvasTex(1024,1024,(g,w,h)=>{g.scale(4,4);w=256;h=256;g.fillStyle='#444444';g.fillRect(0,0,w,h);
-for(let y=0;y<h;y+=16){const v=Math.round(180+pseudo(y*0.37)*55);g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(0,y+1.3,w,13.6);
-g.fillStyle='rgba(255,255,255,0.30)';g.fillRect(0,y+1.6,w,1.0);
-g.fillStyle='rgba(0,0,0,0.42)';g.fillRect(0,y+15.7,w,2.0);
-const bx=((Math.round(y/16)*0.37)%1)*w;g.fillStyle='#303030';g.fillRect(bx,y+1,1.5,14.5);
-for(let k=0;k<12;k++){g.fillStyle='rgba(40,40,40,0.22)';g.fillRect(pseudo(y*0.7+k*3.1)*w,y+2.5+pseudo(y*0.3+k*5.3)*11,16+pseudo(k+y)*75,0.7);}
-for(const nx of [bx+3.8,bx+8.2,w*0.5+((Math.round(y/16)*0.23)%1)*w*0.4])for(const ny of [y+4.2,y+10.8]){g.fillStyle='rgba(28,28,28,0.6)';g.fillRect(nx-1,ny-1,2,2);}}
+const deckBumpTex=canvasTex(1024,1024,(g,w,h)=>{g.scale(2,2);w=512;h=512;g.fillStyle='#484848';g.fillRect(0,0,w,h);
+for(let row=0;row<32;row++){const y=row*16,v=Math.round(168+pseudo(row*0.73)*34);
+g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(0,y+0.8,w,14.4);
+g.fillStyle='rgba(255,255,255,0.22)';g.fillRect(0,y+1.0,w,1.1);
+g.fillStyle='#242424';g.fillRect(0,y,w,0.9);
+for(let j=0;j<2;j++){const bx=(((row*0.37+j*0.5+pseudo(row*3.1+j)*0.08)%1)*w);
+g.fillStyle='#262626';g.fillRect(bx,y+0.8,1.0,14.4);
+for(const side of [-3.2,3.2])for(const ny of [y+4.4,y+11.6]){g.fillStyle='#3a3a3a';g.fillRect(bx+side-0.6,ny-0.6,1.2,1.2);}}
+for(let k=0;k<14;k++){g.fillStyle='rgba(40,40,40,0.16)';g.fillRect(pseudo(y*0.7+k*3.1)*w,y+1.8+pseudo(y*0.3+k*5.3)*12,28+pseudo(k+y)*95,0.65);}}
 },true);
 deckBumpTex.colorSpace=THREE.NoColorSpace;
-const deckRoughTex=canvasTex(512,512,(g,w,h)=>{g.scale(2,2);w=256;h=256;g.fillStyle='#b8b8b8';g.fillRect(0,0,w,h);
-for(let y=0;y<h;y+=16){const v=Math.round(166+pseudo(y*0.53)*32);g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(0,y+1.4,w,13.2);
-g.fillStyle='#f2f2f2';g.fillRect(0,y,w,1.4);}
-{const wet=g.createRadialGradient(w*0.22,h*0.78,4,w*0.22,h*0.78,w*0.34);wet.addColorStop(0,'rgba(92,92,92,0.7)');wet.addColorStop(1,'rgba(92,92,92,0)');g.fillStyle=wet;g.fillRect(0,0,w,h);}
+const deckRoughTex=canvasTex(512,512,(g,w,h)=>{g.scale(2,2);w=256;h=256;g.fillStyle='#c4c4c4';g.fillRect(0,0,w,h);
+for(let row=0;row<32;row++){const y=row*8,v=Math.round(176+pseudo(row*0.53)*32);g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(0,y+0.5,w,7.0);
+g.fillStyle='#eaeaea';g.fillRect(0,y,w,0.65);}
+{const wet=g.createRadialGradient(w*0.32,h*0.72,4,w*0.32,h*0.72,w*0.36);wet.addColorStop(0,'rgba(105,105,105,0.55)');wet.addColorStop(1,'rgba(105,105,105,0)');g.fillStyle=wet;g.fillRect(0,0,w,h);}
 },true);
 deckRoughTex.colorSpace=THREE.NoColorSpace;
-const deckMat=new THREE.MeshStandardMaterial({map:deckTex,bumpMap:deckBumpTex,bumpScale:0.36,roughnessMap:deckRoughTex,roughness:1.0,envMapIntensity:0.62,side:THREE.DoubleSide});
-const sailTex=canvasTex(1024,1024,(g,w,h)=>{g.scale(4,4);w=256;h=256;g.fillStyle='#f9f5ec';g.fillRect(0,0,w,h);
-/* tight linen canvas weave */
-for(let i=0;i<w;i+=1.5){g.fillStyle=i%3<1.5?'rgba(120,100,70,0.045)':'rgba(255,255,255,0.04)';g.fillRect(i,0,0.8,h);}
-for(let i=0;i<h;i+=1.8){g.fillStyle=i%3.6<1.8?'rgba(120,100,70,0.038)':'rgba(255,255,255,0.032)';g.fillRect(0,i,w,0.8);}
-for(let i=0;i<90;i++){g.fillStyle='rgba(120,98,64,0.05)';g.fillRect(pseudo(i*2.3)*w,pseudo(i*4.7)*h,20+pseudo(i)*75,0.65);}
-/* cloth panels with twin stitching + iron cringle grommets */
-for(const x of [2,64,128,192,254]){g.fillStyle='rgba(120,98,66,0.28)';g.fillRect(x-1.2,0,2.4,h);
-g.fillStyle='rgba(255,252,242,0.18)';g.fillRect(x+1.2,0,0.9,h);
-for(let y=4;y<h;y+=4.5){g.fillStyle='rgba(88,68,42,0.34)';g.fillRect(x-2.6,y,5.2,0.8);}}
-for(const y of [58,118]){g.fillStyle='rgba(114,92,60,0.34)';g.fillRect(0,y-2,w,4);
-g.fillStyle='rgba(255,252,242,0.18)';g.fillRect(0,y+2,w,1);
-for(let x=5;x<w;x+=9){g.fillStyle='rgba(86,66,38,0.45)';g.fillRect(x,y-3,2.2,6.5);
-/* tied reef-point tails */
-g.strokeStyle='rgba(92,74,48,0.35)';g.lineWidth=0.9;g.beginPath();g.moveTo(x+1,y+3.5);g.lineTo(x+1.5+(pseudo(x+y)-0.5)*2,y+9.5);g.stroke();}
-for(let x=16;x<w;x+=32){g.fillStyle='rgba(72,54,30,0.58)';g.fillRect(x-1.4,y-4,2.8,9);}}
-/* reinforced hand-sewn repair patches */
-for(const [px,py,pw,ph,tone] of [[34,154,34,22,'214,200,172'],[176,198,30,20,'196,182,152'],[92,32,26,18,'224,212,188']]){
-g.fillStyle=`rgba(${tone},0.40)`;g.fillRect(px,py,pw,ph);
-g.strokeStyle='rgba(92,72,46,0.42)';g.lineWidth=1;g.setLineDash([2,2]);g.strokeRect(px+1.5,py+1.5,pw-3,ph-3);g.setLineDash([]);
-for(let sx=px+4;sx<px+pw-3;sx+=4.5){g.fillStyle='rgba(80,60,36,0.26)';g.fillRect(sx,py+2,0.9,ph-4);}}
-/* stitched bolt-rope border & brass corner cringles */
-g.strokeStyle='rgba(96,76,48,0.54)';g.lineWidth=4;g.strokeRect(2,2,w-4,h-4);
-g.strokeStyle='rgba(255,250,236,0.22)';g.lineWidth=1;g.strokeRect(4.5,4.5,w-9,h-9);
-for(const [cx,cy] of [[8,8],[w-8,8],[8,h-8],[w-8,h-8]]){g.strokeStyle='#3a3228';g.lineWidth=1.8;g.beginPath();g.arc(cx,cy,3.5,0,TAU);g.stroke();}
-for(let i=0;i<72;i++){const sx=pseudo(i*7.1)*w,sy=115+pseudo(i*3.7)*h*0.5,cw=8+pseudo(i)*38,ch=4+pseudo(i*2.9)*14;
-g.fillStyle=i%3===0?'rgba(132,106,68,0.05)':'rgba(168,144,106,0.042)';g.fillRect(sx,sy,cw,ch);}
-{const damp=g.createLinearGradient(0,h*0.55,0,h);damp.addColorStop(0,'rgba(90,70,40,0)');damp.addColorStop(1,'rgba(90,70,40,0.22)');g.fillStyle=damp;g.fillRect(0,h*0.55,w,h*0.45);}
-{const sun=g.createLinearGradient(0,0,0,h*0.5);sun.addColorStop(0,'rgba(255,255,255,0.11)');sun.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=sun;g.fillRect(0,0,w,h*0.5);}
+const deckMat=new THREE.MeshStandardMaterial({map:deckTex,bumpMap:deckBumpTex,bumpScale:0.22,roughnessMap:deckRoughTex,roughness:1.0,envMapIntensity:0.46,side:THREE.DoubleSide});
+const sailTex=canvasTex(1024,1024,(g,w,h)=>{g.scale(2,2);w=512;h=512;g.fillStyle='#f6efe0';g.fillRect(0,0,w,h);
+/* fine natural duck-canvas weave */
+for(let i=0;i<w;i+=2){g.fillStyle=i%4<2?'rgba(128,104,70,0.036)':'rgba(255,255,250,0.032)';g.fillRect(i,0,1.0,h);}
+for(let i=0;i<h;i+=2.5){g.fillStyle=i%5<2.5?'rgba(128,104,70,0.03)':'rgba(255,255,250,0.025)';g.fillRect(0,i,w,1.0);}
+for(let i=0;i<140;i++){g.fillStyle='rgba(120,96,62,0.038)';g.fillRect(pseudo(i*2.3)*w,pseudo(i*4.7)*h,34+pseudo(i)*120,0.9);}
+/* narrow authentic vertical cloth-bolt panels with subtle doubled seam */
+for(let x=0;x<=w;x+=64){const xx=Math.min(w-1,x);g.fillStyle='rgba(126,102,68,0.16)';g.fillRect(xx-1,0,2,h);
+g.fillStyle='rgba(255,252,244,0.14)';g.fillRect(xx+1,0,1,h);
+for(let y=6;y<h;y+=9){g.fillStyle='rgba(92,70,42,0.20)';g.fillRect(xx-2.2,y,4.4,0.9);}}
+/* reef bands with grommets & subtle hanging reef-point tails */
+for(const y of [124,248]){g.fillStyle='rgba(116,94,62,0.22)';g.fillRect(0,y-4,w,8);
+g.fillStyle='rgba(255,252,242,0.15)';g.fillRect(0,y+4,w,1.5);
+for(let x=14;x<w;x+=22){g.fillStyle='rgba(76,58,34,0.38)';g.beginPath();g.arc(x,y,1.6,0,TAU);g.fill();
+g.strokeStyle='rgba(88,68,42,0.30)';g.lineWidth=1.0;g.beginPath();g.moveTo(x,y+1.8);g.lineTo(x+(pseudo(x+y)-0.5)*3,y+14);g.stroke();}}
+/* subtle hand-stitched tabling & worn repair patch */
+for(const [px,py,pw,ph,tone] of [[72,316,66,42,'224,210,182'],[356,392,58,38,'212,198,168']]){
+g.fillStyle=`rgba(${tone},0.34)`;g.fillRect(px,py,pw,ph);
+g.strokeStyle='rgba(98,76,48,0.28)';g.lineWidth=1.2;g.setLineDash([4,3]);g.strokeRect(px+2,py+2,pw-4,ph-4);g.setLineDash([]);}
+/* woven dark-hemp bolt-rope border & brass corner cringle eyes */
+g.strokeStyle='rgba(86,66,40,0.68)';g.lineWidth=7;g.strokeRect(3.5,3.5,w-7,h-7);
+g.strokeStyle='rgba(156,126,82,0.35)';g.lineWidth=1.5;g.strokeRect(9,9,w-18,h-18);
+for(const [cx,cy] of [[14,14],[w-14,14],[14,h-14],[w-14,h-14]]){g.strokeStyle='#4a3b28';g.lineWidth=3;g.beginPath();g.arc(cx,cy,6.5,0,TAU);g.stroke();g.strokeStyle='#c8a048';g.lineWidth=1;g.beginPath();g.arc(cx,cy,6.5,0,TAU);g.stroke();}
+{const damp=g.createLinearGradient(0,h*0.58,0,h);damp.addColorStop(0,'rgba(88,68,40,0)');damp.addColorStop(1,'rgba(88,68,40,0.16)');g.fillStyle=damp;g.fillRect(0,h*0.58,w,h*0.42);}
+{const sun=g.createLinearGradient(0,0,0,h*0.45);sun.addColorStop(0,'rgba(255,255,248,0.10)');sun.addColorStop(1,'rgba(255,255,248,0)');g.fillStyle=sun;g.fillRect(0,0,w,h*0.45);}
 });
-const sailBumpTex=canvasTex(1024,1024,(g,w,h)=>{g.scale(4,4);w=256;h=256;g.fillStyle='#b2b2b2';g.fillRect(0,0,w,h);
-for(let i=0;i<w;i+=1.5){g.fillStyle=i%3<1.5?'rgba(0,0,0,0.09)':'rgba(255,255,255,0.075)';g.fillRect(i,0,0.8,h);}
-for(let i=0;i<h;i+=1.8){g.fillStyle=i%3.6<1.8?'rgba(0,0,0,0.075)':'rgba(255,255,255,0.065)';g.fillRect(0,i,w,0.8);}
-for(const x of [2,64,128,192,254]){g.fillStyle='rgba(55,55,55,0.36)';g.fillRect(x-1.2,0,2.4,h);for(let y=4;y<h;y+=4.5){g.fillStyle='rgba(245,245,245,0.35)';g.fillRect(x-2.6,y,5.2,0.8);}}
-for(const y of [58,118]){g.fillStyle='rgba(255,255,255,0.28)';g.fillRect(0,y-2.5,w,5);g.fillStyle='rgba(40,40,40,0.38)';g.fillRect(0,y+2.5,w,1.4);
-for(let x=5;x<w;x+=9){g.fillStyle='rgba(250,250,250,0.42)';g.fillRect(x,y-3,2.2,6.5);}}
-for(const [px,py,pw,ph] of [[34,154,34,22],[176,198,30,20],[92,32,26,18]]){g.fillStyle='rgba(232,232,232,0.26)';g.fillRect(px,py,pw,ph);
-g.strokeStyle='rgba(66,66,66,0.46)';g.lineWidth=1.2;g.strokeRect(px+1.5,py+1.5,pw-3,ph-3);}
-g.strokeStyle='rgba(242,242,242,0.48)';g.lineWidth=4;g.strokeRect(2,2,w-4,h-4);});
+const sailBumpTex=canvasTex(1024,1024,(g,w,h)=>{g.scale(2,2);w=512;h=512;g.fillStyle='#b6b6b6';g.fillRect(0,0,w,h);
+for(let i=0;i<w;i+=2){g.fillStyle=i%4<2?'rgba(0,0,0,0.07)':'rgba(255,255,255,0.06)';g.fillRect(i,0,1.0,h);}
+for(let i=0;i<h;i+=2.5){g.fillStyle=i%5<2.5?'rgba(0,0,0,0.06)':'rgba(255,255,255,0.05)';g.fillRect(0,i,w,1.0);}
+for(let x=0;x<=w;x+=64){const xx=Math.min(w-1,x);g.fillStyle='rgba(70,70,70,0.28)';g.fillRect(xx-1,0,2,h);for(let y=6;y<h;y+=9){g.fillStyle='rgba(242,242,242,0.28)';g.fillRect(xx-2.2,y,4.4,0.9);}}
+for(const y of [124,248]){g.fillStyle='rgba(246,246,246,0.22)';g.fillRect(0,y-4,w,8);g.fillStyle='rgba(48,48,48,0.32)';g.fillRect(0,y+4,w,1.8);}
+g.strokeStyle='rgba(244,244,244,0.52)';g.lineWidth=7;g.strokeRect(3.5,3.5,w-7,h-7);});
 sailBumpTex.colorSpace=THREE.NoColorSpace;
 const crossTex=canvasTex(128,128,(g,w,h)=>{g.scale(2,2);w=64;h=64;g.fillStyle='#f8f4ea';g.fillRect(0,0,w,h);
 for(let i=0;i<w;i+=2){g.fillStyle='rgba(120,100,70,0.05)';g.fillRect(i,0,1,h);g.fillRect(0,i,w,1);}
@@ -9298,16 +9299,15 @@ g.fillStyle='#c0392b';g.fillRect(26,12,12,40);g.fillRect(14,24,36,12);
 g.fillStyle='rgba(120,25,18,0.45)';g.fillRect(26,12,12,2);g.fillRect(14,24,2,12);g.fillRect(48,24,2,12);g.fillRect(26,50,12,2);
 g.fillStyle='rgba(255,230,220,0.20)';g.fillRect(28,14,8,2);g.fillRect(16,26,8,2);
 g.strokeStyle='rgba(110,90,60,0.35)';g.lineWidth=2;g.strokeRect(4,4,w-8,h-8);});
-const sparTex=canvasTex(512,512,(g,w,h)=>{g.scale(4,4);w=128;h=128;g.fillStyle='#5c3a20';g.fillRect(0,0,w,h);
-for(let x=0;x<w;x+=3){const s=0.84+pseudo(x*0.7)*0.28;g.fillStyle=`rgb(${Math.round(96*s)},${Math.round(60*s)},${Math.round(33*s)})`;g.fillRect(x,0,3,h);}
-for(let i=0;i<110;i++){const gx=pseudo(i*2.1)*w;g.fillStyle=i%2?'rgba(28,16,7,0.24)':'rgba(202,152,96,0.17)';g.fillRect(gx,0,0.85,18+pseudo(i*3.7)*110);}
-for(const ky of [14,66,108]){g.fillStyle='rgba(28,16,7,0.42)';g.beginPath();g.ellipse(20+pseudo(ky)*88,ky,3.6,6.2,0,0,TAU);g.fill();
-g.fillStyle='rgba(154,106,58,0.32)';g.beginPath();g.ellipse(20+pseudo(ky)*88,ky,1.6,3.1,0,0,TAU);g.fill();}
-for(const by of [28,92]){g.fillStyle='#24211f';g.fillRect(0,by,w,6.5);
-g.fillStyle='rgba(255,245,220,0.18)';g.fillRect(0,by,w,1.2);g.fillStyle='rgba(0,0,0,0.38)';g.fillRect(0,by+5.3,w,1.2);
-for(let rx=5;rx<w;rx+=9){g.fillStyle='rgba(198,158,92,0.58)';g.beginPath();g.arc(rx,by+3.2,1.1,0,TAU);g.fill();}
-g.fillStyle='rgba(128,62,28,0.18)';g.fillRect(0,by+6.5,w,3);}
-for(const ry of [52,76,112]){g.fillStyle='rgba(58,40,20,0.42)';g.fillRect(0,ry,w,2.6);g.fillStyle='rgba(218,186,132,0.30)';g.fillRect(0,ry+0.4,w,0.9);}
+const sparTex=canvasTex(512,512,(g,w,h)=>{g.scale(4,4);w=128;h=128;g.fillStyle='#7e5432';g.fillRect(0,0,w,h);
+for(let x=0;x<w;x+=2){const s=0.86+pseudo(x*0.7)*0.24;g.fillStyle=`rgb(${Math.round(132*s)},${Math.round(88*s)},${Math.round(52*s)})`;g.fillRect(x,0,2,h);}
+for(let i=0;i<140;i++){const gx=pseudo(i*2.1)*w;g.fillStyle=i%2?'rgba(42,24,10,0.18)':'rgba(222,178,122,0.16)';g.fillRect(gx,0,0.8,24+pseudo(i*3.7)*104);}
+for(const ky of [18,74]){g.fillStyle='rgba(44,26,12,0.34)';g.beginPath();g.ellipse(24+pseudo(ky)*80,ky,3.2,5.6,0,0,TAU);g.fill();
+g.fillStyle='rgba(176,126,76,0.26)';g.beginPath();g.ellipse(24+pseudo(ky)*80,ky,1.4,2.8,0,0,TAU);g.fill();}
+for(const by of [30,96]){g.fillStyle='#2a2826';g.fillRect(0,by,w,5.0);
+g.fillStyle='rgba(255,245,220,0.20)';g.fillRect(0,by,w,1.0);g.fillStyle='rgba(0,0,0,0.34)';g.fillRect(0,by+4.0,w,1.0);
+for(let rx=6;rx<w;rx+=10){g.fillStyle='rgba(208,168,104,0.62)';g.beginPath();g.arc(rx,by+2.5,0.95,0,TAU);g.fill();}}
+for(const ry of [56,82,114]){g.fillStyle='rgba(92,66,38,0.34)';g.fillRect(0,ry,w,2.2);g.fillStyle='rgba(226,196,144,0.26)';g.fillRect(0,ry+0.4,w,0.8);}
 },true);
 const sparBumpTex=canvasTex(512,512,(g,w,h)=>{g.scale(4,4);w=128;h=128;g.fillStyle='#9a9a9a';g.fillRect(0,0,w,h);
 for(let i=0;i<90;i++){g.fillStyle=i%2?'rgba(50,50,50,0.3)':'rgba(210,210,210,0.22)';g.fillRect(pseudo(i*2.1)*w,0,0.8,h);}
@@ -9348,14 +9348,24 @@ const flagBumpTex=canvasTex(128,128,(g,w,h)=>{g.scale(2,2);w=64;h=64;g.fillStyle
 for(let x=6;x<w;x+=11){g.fillStyle='rgba(240,240,240,0.35)';g.fillRect(x,0,5,h);g.fillStyle='rgba(70,70,70,0.25)';g.fillRect(x+8,0,3,h);}
 g.strokeStyle='rgba(250,250,250,0.4)';g.lineWidth=2;g.strokeRect(2,2,w-4,h-4);});
 flagBumpTex.colorSpace=THREE.NoColorSpace;
-const sparMat=new THREE.MeshStandardMaterial({map:sparTex,bumpMap:sparBumpTex,bumpScale:0.28,roughness:0.76,envMapIntensity:0.48});
-const trimMat=new THREE.MeshStandardMaterial({vertexColors:true,bumpMap:trimBumpTex,bumpScale:0.14,roughness:0.44,metalness:0.38,envMapIntensity:0.88});
-const rigMat=new THREE.LineBasicMaterial({color:'#38291a',transparent:true,opacity:0.72});
+const sparMat=new THREE.MeshStandardMaterial({map:sparTex,bumpMap:sparBumpTex,bumpScale:0.24,roughness:0.68,metalness:0.05,envMapIntensity:0.58});
+const trimMat=new THREE.MeshStandardMaterial({vertexColors:true,bumpMap:trimBumpTex,bumpScale:0.16,roughness:0.74,metalness:0.06,envMapIntensity:0.44});
+const brassMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.30,metalness:0.84,envMapIntensity:1.10});
+const ironMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.54,metalness:0.76,envMapIntensity:0.75});
+const capMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.82,metalness:0.04,envMapIntensity:0.38});
+const rigMat=new THREE.LineBasicMaterial({color:'#2c1f14',transparent:true,opacity:0.76});
+const stayMat=new THREE.LineBasicMaterial({color:'#4c3824',transparent:true,opacity:0.78});
 /* sail pieces, built as grids so they can curve */
 function sqSail(cx,y0,y1,w,belly){
-const P=[],I=[];const nu=6,nv=4;
-for(let j=0;j<=nv;j++){const v=j/nv,y=y0+(y1-y0)*v,wv=w*(1-0.1*v);
-for(let i=0;i<=nu;i++){const u=i/nu*2-1;P.push(cx+belly*(1-u*u)*(0.55+0.45*(1-v)),y,u*wv/2);}}
+const P=[],I=[];const nu=8,nv=6;
+for(let j=0;j<=nv;j++){const v=j/nv,wv=w*(1-0.09*v);
+for(let i=0;i<=nu;i++){const u=i/nu*2-1;
+/* natural curved foot roach + gentle billowing belly + leech curve */
+const roach=(1-v)*1.35*(1-u*u)*Math.min(1,w/24);
+const y=y0+(y1-y0)*v+roach;
+const drop=-0.35*u*u*(1-v);
+const leech=1-0.045*(1-Math.abs(v*2-1))*(1-Math.abs(v*2-1));
+P.push(cx+belly*(1-u*u)*(0.52+0.48*Math.sin(Math.PI*(0.15+0.78*(1-v))))+drop,y,u*wv*0.5*leech);}}
 const UV=[];for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++)UV.push(i/nu,j/nv);
 for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const a=j*(nu+1)+i,b=a+nu+1;I.push(a,b,a+1,a+1,b,b+1);}
 const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(UV,2));
@@ -9394,197 +9404,298 @@ const spars=[],sq=[],fa=[],rig=[],shrouds=[];
 const bowT=1,bowX=F.xF(bowT),bowY=F.sF(bowT);
 const tip=V3v(bowX+22*Math.cos(0.35),bowY+22*Math.sin(0.35),0);
 const hasBowsprit=kind!=='batten';
-const trimParts=[],trimC=C(st.trim||'#241305'),ironC=C('#23252a'),brassC=C('#c89c3c'),woodC=C('#5a3d24'),ropeC=C('#b89f72');
+const trimParts=[],brassParts=[],ironParts=[];
+const trimC=C(st.trim||'#2b190d'),ironC=C('#24262b'),brassC=C('#b88e3e'),woodC=C('#5a3920'),darkWoodC=C('#382213'),ropeC=C('#b89f72'),glassC=C('#e8b254'),redC=C('#6c1e18');
+const taperYard=(x,y,hw,rMid,rEnd)=>{
+spars.push(rod(V3v(x,y,-hw*0.1),V3v(x,y,hw*0.1),rMid,rMid,8));
+spars.push(rod(V3v(x,y,0),V3v(x,y,-hw),rMid,rEnd,7));
+spars.push(rod(V3v(x,y,0),V3v(x,y,hw),rMid,rEnd,7));};
+const addTaper=(list,x,y,hw,rMid,rEnd)=>{
+list.push(rod(V3v(x,y,0),V3v(x,y,-hw),rMid,rEnd,7));
+list.push(rod(V3v(x,y,0),V3v(x,y,hw),rMid,rEnd,7));};
+const jibTip=V3v(bowX+31*Math.cos(0.35),bowY+31*Math.sin(0.35),0);
 if(hasBowsprit){
-spars.push(rod(V3v(bowX-6,bowY-1,0),tip,1.1,0.55,8));
-/* 3 iron gammoning bands + diagonal rope lashings binding bowsprit heel */
-for(const gt of [0.04,0.12,0.20])trimParts.push({g:new THREE.TorusGeometry(1.18-gt*0.4,0.14,6,12),m:place(bowX-3.5+gt*18,bowY-0.5+gt*6.5,0,0,1,1,1,0,Math.PI*0.35),c:ironC});
-trimParts.push({g:rod(V3v(bowX-1.5,bowY-2.8,0),V3v(bowX+1.2,bowY+0.9,0),0.14,0.14,4),c:ropeC});
-/* twin timber knighthead bollard posts with brass caps flanking bowsprit */
+spars.push(rod(V3v(bowX-7,bowY-1.2,0),tip,1.15,0.68,8));
+/* tapered jibboom extension with iron cap collar */
+spars.push(rod(V3v(tip.x-3.5,tip.y-1.0,0),jibTip,0.52,0.24,7));
+ironParts.push({g:new THREE.TorusGeometry(0.68,0.12,6,12),m:place(tip.x-0.5,tip.y-0.2,0,0,1,1,1,0,Math.PI*0.35),c:ironC});
+/* 4 iron gammoning bands + crossed rope lashings binding bowsprit heel */
+for(const gt of [0.04,0.10,0.16,0.22])ironParts.push({g:new THREE.TorusGeometry(1.18-gt*0.36,0.13,6,12),m:place(bowX-3.8+gt*18,bowY-0.6+gt*6.4,0,0,1,1,1,0,Math.PI*0.35),c:ironC});
+for(let k=0;k<3;k++)trimParts.push({g:rod(V3v(bowX-1.8+k*0.65,bowY-3.1,0),V3v(bowX+0.8+k*0.65,bowY+0.9,0),0.13,0.13,4),c:ropeC});
+/* twin carved timber knighthead bollard posts with bronze caps & coiled hawsers */
 for(const sd of [-1,1]){
-trimParts.push({g:new THREE.BoxGeometry(0.95,3.2,0.95),m:place(bowX-2.8,bowY+0.8,sd*1.95,0),c:woodC});
-trimParts.push({g:new THREE.BoxGeometry(1.1,0.28,1.1),m:place(bowX-2.8,bowY+2.5,sd*1.95,0),c:brassC});}
-/* spritsail yard with iron sling band & dolphin striker */
-spars.push(rod(V3v(bowX+9,bowY+2.5,-7.5),V3v(bowX+9,bowY+2.5,7.5),0.42,0.42,6));
-trimParts.push({g:new THREE.TorusGeometry(0.55,0.10,5,10),m:place(bowX+9,bowY+2.5,0,0,1,1,1,0,Math.PI/2),c:ironC});
-spars.push(rod(V3v(bowX+8,bowY+2.2,0),V3v(bowX+7,bowY-3.4,0),0.34,0.22,5));
-/* double-tier curved bow headrails + gilded trailboards + vertical bow knees */
+trimParts.push({g:new THREE.BoxGeometry(0.95,3.3,0.95),m:place(bowX-2.8,bowY+0.85,sd*1.95,0),c:darkWoodC});
+brassParts.push({g:new THREE.BoxGeometry(1.12,0.26,1.12),m:place(bowX-2.8,bowY+2.58,sd*1.95,0),c:brassC});
+brassParts.push({g:new THREE.SphereGeometry(0.24,6,5),m:place(bowX-2.8,bowY+2.85,sd*1.95,0),c:brassC});
+trimParts.push({g:new THREE.TorusGeometry(0.75,0.18,6,12),m:place(bowX-4.6,deckY(bowX-4.6)+(masts>=3?2.4:0)+0.22,sd*2.6,0,1,1,1,Math.PI/2,0),c:ropeC});}
+/* tapered spritsail yard with iron sling band, dolphin striker & whisker booms */
+addTaper(spars,bowX+9,bowY+2.5,8.2,0.44,0.20);
+ironParts.push({g:new THREE.TorusGeometry(0.56,0.10,6,12),m:place(bowX+9,bowY+2.5,0,0,1,1,1,0,Math.PI/2),c:ironC});
+ironParts.push({g:new THREE.TorusGeometry(0.24,0.06,5,10),m:place(bowX+9,bowY+2.5,-8.1,0,1,1,1,0,Math.PI/2),c:ironC});
+ironParts.push({g:new THREE.TorusGeometry(0.24,0.06,5,10),m:place(bowX+9,bowY+2.5,8.1,0,1,1,1,0,Math.PI/2),c:ironC});
+spars.push(rod(V3v(bowX+8,bowY+2.2,0),V3v(bowX+7,bowY-3.8,0),0.34,0.18,6));
+/* bobstay, martingale & spritsail guy lines */
+rig.push(bowX+2.2,bowY-3.5,0,tip.x,tip.y,0);
+rig.push(bowX+7,bowY-3.8,0,jibTip.x,jibTip.y,0);
+rig.push(bowX+7,bowY-3.8,0,tip.x,tip.y,0);
+for(const sd of [-1,1]){rig.push(bowX+9,bowY+2.5,sd*8.0,bowX+1.5,bowY-0.4,sd*3.8);rig.push(bowX+9,bowY+2.5,sd*8.0,jibTip.x,jibTip.y,0);
+rig.push(bowX-1.5,bowY+0.6,sd*2.6,bowX+9,bowY+2.5,sd*4.5);}
+/* double-tier curved bow headrails + gilded trailboards + carved bow knees */
 for(const sd of [-1,1]){
-trimParts.push({g:rod(V3v(bowX-7.2,bowY-0.8,sd*3.3),V3v(bowX+6.2,bowY+2.2,sd*0.75),0.38,0.26,5),c:trimC});
-trimParts.push({g:rod(V3v(bowX-6.5,bowY-1.9,sd*2.95),V3v(bowX+5.2,bowY+1.0,sd*0.85),0.26,0.18,5),c:brassC});
-trimParts.push({g:rod(V3v(bowX-5.8,bowY-3.0,sd*2.6),V3v(bowX+3.4,bowY-0.2,sd*1.0),0.22,0.16,4),c:trimC});
-for(const kt of [0.2,0.55])trimParts.push({g:new THREE.BoxGeometry(0.28,2.2,0.28),m:place(bowX-6+kt*10,bowY-1.6+kt*2.4,sd*(3.0-kt*2.0),0),c:brassC});}}
-/* 3D gunwale cap-rails & main wales along port and starboard */
-for(const sd of [-1,1]){const segs=12;for(let k=0;k<segs;k++){const t0=0.03+0.93*(k/segs),t1=0.03+0.93*((k+1)/segs);
+trimParts.push({g:rod(V3v(bowX-7.8,bowY-0.7,sd*3.6),V3v(bowX+6.8,bowY+2.2,sd*0.72),0.38,0.24,6),c:darkWoodC});
+brassParts.push({g:rod(V3v(bowX-6.8,bowY-1.85,sd*3.15),V3v(bowX+5.4,bowY+1.0,sd*0.85),0.24,0.16,5),c:brassC});
+trimParts.push({g:rod(V3v(bowX-5.8,bowY-3.0,sd*2.7),V3v(bowX+3.6,bowY-0.15,sd*0.95),0.22,0.16,5),c:trimC});
+for(const kt of [0.16,0.46,0.74])brassParts.push({g:new THREE.BoxGeometry(0.24,2.2,0.24),m:place(bowX-6.2+kt*10.4,bowY-1.6+kt*2.5,sd*(3.1-kt*2.1),0),c:brassC});}}
+/* 3D gunwale cap-rails, main wales & timber frames along port and starboard */
+for(const sd of [-1,1]){const segs=16;for(let k=0;k<segs;k++){const t0=0.03+0.93*(k/segs),t1=0.03+0.93*((k+1)/segs);
 const x0=F.xF(t0),x1=F.xF(t1),w0=F.bF(t0)*F.fV(0.96)*sd,w1=F.bF(t1)*F.fV(0.96)*sd;
-trimParts.push({g:rod(V3v(x0,F.sF(t0)-0.1,w0),V3v(x1,F.sF(t1)-0.1,w1),0.48,0.48,5),c:trimC});
+trimParts.push({g:rod(V3v(x0,F.sF(t0)-0.1,w0),V3v(x1,F.sF(t1)-0.1,w1),0.48,0.48,5),c:darkWoodC});
 const mw0=F.bF(t0)*F.fV(0.55)*sd,mw1=F.bF(t1)*F.fV(0.55)*sd;
 const mh0=F.kF(t0)+(F.sF(t0)-F.kF(t0))*0.52,mh1=F.kF(t1)+(F.sF(t1)-F.kF(t1))*0.52;
-trimParts.push({g:rod(V3v(x0,mh0,mw0),V3v(x1,mh1,mw1),0.45,0.45,5),c:ironC});}}
-/* bow catheads, fluked anchors with timber stock, iron rings & coiled cables */
+ironParts.push({g:rod(V3v(x0,mh0,mw0),V3v(x1,mh1,mw1),0.42,0.42,5),c:ironC});}}
+/* 3D open gunport lids (crimson inner side, dark timber outer face) */
+{const portN=masts===1?3:(masts===2?4:6);
+const addLids=(n,hh)=>{for(let i=0;i<n;i++){const u=0.2+0.6*(i+0.5)/n,px=F.xF(u),kk=F.kF(u),ss=F.sF(u),vv=clamp((hh-kk)/(ss-kk),0,1),pw=F.bF(u)*F.fV(vv);
+for(const sd of [-1,1]){
+trimParts.push({g:new THREE.BoxGeometry(3.2,0.22,1.65),m:place(px,hh+1.0,sd*(pw+0.78),0,1,1,1,-sd*0.32,0),c:darkWoodC});
+trimParts.push({g:new THREE.BoxGeometry(2.9,0.1,1.45),m:place(px,hh+0.92,sd*(pw+0.78),0,1,1,1,-sd*0.32,0),c:redC});}}};
+addLids(portN,6.4);if(masts>=3)addLids(Math.round(portN*0.85),9.7);}
+/* bow catheads, fluked anchors with banded timber stock, iron rings & coiled cables */
 for(const sd of [-1,1]){const at=0.86,ax=F.xF(at),ay=F.sF(at),az=F.bF(at)*F.fV(0.92)*sd;
-trimParts.push({g:rod(V3v(ax,ay-0.4,az*0.85),V3v(ax+1,ay-0.2,az*1.16),0.45,0.4,5),c:woodC});
-trimParts.push({g:rod(V3v(ax+1,ay-0.3,az*1.14),V3v(ax+1,ay-4.5,az*1.14),0.28,0.28,5),c:ironC});
-trimParts.push({g:new THREE.TorusGeometry(0.42,0.09,5,10),m:place(ax+1,ay-0.55,az*1.14,0,1,1,1,0,Math.PI/2),c:ironC});
-trimParts.push({g:new THREE.BoxGeometry(2.6,0.45,0.45),m:place(ax+1,ay-4.5,az*1.14,0),c:ironC});
-trimParts.push({g:new THREE.BoxGeometry(0.42,0.42,2.2),m:place(ax+1,ay-1.1,az*1.14,0),c:woodC});
-for(const fl of [-1,1])trimParts.push({g:new THREE.ConeGeometry(0.45,1.0,5),m:place(ax+1+fl*1.2,ay-4.2,az*1.14,0,1,1,1,0,-fl*0.45),c:ironC});
-trimParts.push({g:new THREE.TorusGeometry(1.15,0.24,5,10),m:place(ax-2.5,deckY(ax-2.5)+(masts>=3?2.4:0)+0.25,sd*Math.max(1.8,Math.abs(az)*0.55),0,1,1,1,Math.PI/2,0),c:ropeC});}
-/* stern taffrail, quarter gallery trim & lantern cage */
+trimParts.push({g:rod(V3v(ax,ay-0.4,az*0.85),V3v(ax+1,ay-0.2,az*1.18),0.46,0.40,6),c:darkWoodC});
+ironParts.push({g:rod(V3v(ax+1,ay-0.3,az*1.16),V3v(ax+1,ay-4.6,az*1.16),0.28,0.24,6),c:ironC});
+ironParts.push({g:new THREE.TorusGeometry(0.45,0.09,6,12),m:place(ax+1,ay-0.55,az*1.16,0,1,1,1,0,Math.PI/2),c:ironC});
+ironParts.push({g:new THREE.BoxGeometry(2.8,0.46,0.46),m:place(ax+1,ay-4.55,az*1.16,0),c:ironC});
+trimParts.push({g:new THREE.BoxGeometry(0.44,0.44,2.4),m:place(ax+1,ay-1.15,az*1.16,0),c:woodC});
+for(const bs of [-0.6,0.6])ironParts.push({g:new THREE.BoxGeometry(0.48,0.48,0.14),m:place(ax+1,ay-1.15,az*1.16+bs,0),c:ironC});
+for(const fl of [-1,1])ironParts.push({g:new THREE.ConeGeometry(0.46,1.1,6),m:place(ax+1+fl*1.25,ay-4.2,az*1.16,0,1,1,1,0,-fl*0.45),c:ironC});
+trimParts.push({g:new THREE.TorusGeometry(1.15,0.24,6,12),m:place(ax-2.5,deckY(ax-2.5)+(masts>=3?2.4:0)+0.25,sd*Math.max(1.8,Math.abs(az)*0.55),0,1,1,1,Math.PI/2,0),c:ropeC});}
+/* sculpted sternpost, rudder blade, iron pintles, stern taffrail, ornate gallery & glowing amber windows */
 {const sx=F.xF(0),sy=F.sF(0)+(masts>=2?3.2:0),sw=F.bF(0)*F.fV(0.92);
-trimParts.push({g:new THREE.BoxGeometry(1.1,0.9,sw*1.95),m:place(sx-0.2,sy+0.3,0,0),c:brassC});
-for(const sd of [-1,1])trimParts.push({g:new THREE.BoxGeometry(3.2,2.6,1.2),m:place(sx+1.5,sy-1.6,sd*sw*0.95,0),c:trimC});
-trimParts.push({g:rod(V3v(sx-0.4,sy+0.5,0),V3v(sx-2.1,sy+3.6,0),0.28,0.24,4),c:ironC});
-trimParts.push({g:new THREE.CylinderGeometry(1.45,1.15,0.55,6),m:place(sx-2,sy+5.3,0,0),c:brassC});
-trimParts.push({g:new THREE.CylinderGeometry(1.1,0.9,0.4,6),m:place(sx-2,sy+2.6,0,0),c:brassC});}
-/* deck furniture: 10-spoke mahogany & brass spinning wheel, rope drum, ornate brass binnacle
-   with readable 16-point compass rose, binnacle lamps, quarterdeck balustrade & shot garlands */
+trimParts.push({g:new THREE.BoxGeometry(1.4,14.5,1.2),m:place(sx-0.6,0.5,0,0),c:darkWoodC});
+trimParts.push({g:new THREE.BoxGeometry(3.4,11.2,0.72),m:place(sx-2.6,-1.6,0,0),c:darkWoodC});
+for(const py of [-4.5,-1.2,2.1])ironParts.push({g:new THREE.BoxGeometry(2.4,0.34,0.88),m:place(sx-1.4,py,0,0),c:ironC});
+trimParts.push({g:new THREE.BoxGeometry(1.15,0.92,sw*1.98),m:place(sx-0.15,sy+0.3,0,0),c:darkWoodC});
+brassParts.push({g:new THREE.BoxGeometry(0.32,0.28,sw*1.98),m:place(sx-0.78,sy+0.78,0,0),c:brassC});
+for(const sd of [-1,1]){
+trimParts.push({g:new THREE.BoxGeometry(4.0,3.2,1.35),m:place(sx+1.8,sy-1.8,sd*sw*0.95,0),c:darkWoodC});
+brassParts.push({g:new THREE.BoxGeometry(4.2,0.28,1.5),m:place(sx+1.8,sy-0.15,sd*sw*0.95,0),c:brassC});
+brassParts.push({g:new THREE.BoxGeometry(4.2,0.28,1.5),m:place(sx+1.8,sy-3.4,sd*sw*0.95,0),c:brassC});
+for(const wx of [0.8,2.6])brassParts.push({g:new THREE.BoxGeometry(1.15,1.35,0.14),m:place(sx+wx,sy-1.8,sd*(sw*0.95+0.68),0),c:glassC});}
+/* mullioned stern transom cabin windows facing aft */
+const wCount=masts>=3?5:3,wSpan=sw*1.4;
+for(let wi=0;wi<wCount;wi++){const wz=(wi-(wCount-1)/2)*(wSpan/Math.max(1,wCount-1));
+trimParts.push({g:new THREE.BoxGeometry(0.35,2.3,1.85),m:place(sx-0.15,sy-3.2,wz,0),c:darkWoodC});
+brassParts.push({g:new THREE.BoxGeometry(0.42,1.85,1.42),m:place(sx-0.2,sy-3.2,wz,0),c:glassC});
+trimParts.push({g:new THREE.BoxGeometry(0.48,1.9,0.12),m:place(sx-0.22,sy-3.2,wz,0),c:darkWoodC});
+trimParts.push({g:new THREE.BoxGeometry(0.48,0.12,1.5),m:place(sx-0.22,sy-3.2,wz,0),c:darkWoodC});
+brassParts.push({g:new THREE.BoxGeometry(0.32,2.65,0.28),m:place(sx-0.24,sy-3.2,wz+0.98,0),c:brassC});}
+/* curved iron bracket & ornate brass stern lantern cage */
+ironParts.push({g:rod(V3v(sx-0.4,sy+0.5,0),V3v(sx-2.1,sy+3.6,0),0.26,0.22,5),c:ironC});
+brassParts.push({g:new THREE.CylinderGeometry(1.45,1.15,0.52,8),m:place(sx-2,sy+5.3,0,0),c:brassC});
+brassParts.push({g:new THREE.CylinderGeometry(1.1,0.9,0.38,8),m:place(sx-2,sy+2.6,0,0),c:brassC});
+brassParts.push({g:new THREE.ConeGeometry(0.65,0.95,8),m:place(sx-2,sy+6.0,0,0),c:brassC});}
+/* deck furniture: 10-spoke mahogany & burnished-brass spinning wheel, rope drum,
+   ornate binnacle with dual brass lamps & tilted 16-point compass rose */
 const hx=F.xF(0.05)+4.4,hy=deckY(hx)+(masts>=2?3.2:0);
-const wheelParts=[
-{g:new THREE.TorusGeometry(1.56,0.19,7,18),m:place(0,0,0,Math.PI/2),c:woodC},
-{g:new THREE.TorusGeometry(1.56,0.065,5,18),m:place(0.15,0,0,Math.PI/2),c:brassC},
-{g:new THREE.TorusGeometry(1.56,0.055,5,18),m:place(-0.15,0,0,Math.PI/2),c:brassC},
-{g:new THREE.CylinderGeometry(0.36,0.36,0.74,10),m:place(0,0,0,0,1,1,1,0,Math.PI/2),c:brassC}];
+const wheelWoodParts=[
+{g:new THREE.TorusGeometry(1.56,0.19,8,20),m:place(0,0,0,Math.PI/2),c:darkWoodC}];
+const wheelBrassParts=[
+{g:new THREE.TorusGeometry(1.56,0.068,6,20),m:place(0.15,0,0,Math.PI/2),c:brassC},
+{g:new THREE.TorusGeometry(1.56,0.058,6,20),m:place(-0.15,0,0,Math.PI/2),c:brassC},
+{g:new THREE.CylinderGeometry(0.36,0.36,0.78,12),m:place(0,0,0,0,1,1,1,0,Math.PI/2),c:brassC},
+{g:new THREE.SphereGeometry(0.24,8,6),m:place(-0.42,0,0,0),c:brassC}];
 for(let sp=0;sp<10;sp++){const a=sp*TAU/10;
-wheelParts.push({g:new THREE.CylinderGeometry(0.075,0.11,2.0,6),m:place(0,Math.cos(a)*0.98,Math.sin(a)*0.98,0,1,1,1,a,0),c:woodC});
-wheelParts.push({g:new THREE.SphereGeometry(0.13,6,5),m:place(0,Math.cos(a)*2.0,Math.sin(a)*2.0,0),c:brassC});}
-const wheelGeo=merge(wheelParts),wheelPos=V3v(hx,hy+2.5,0);
+wheelWoodParts.push({g:new THREE.CylinderGeometry(0.072,0.115,2.02,7),m:place(0,Math.cos(a)*0.98,Math.sin(a)*0.98,0,1,1,1,a,0),c:woodC});
+wheelBrassParts.push({g:new THREE.SphereGeometry(0.125,7,5),m:place(0,Math.cos(a)*2.0,Math.sin(a)*2.0,0),c:brassC});}
+const wheelGeo=merge(wheelWoodParts),wheelBrassGeo=merge(wheelBrassParts),wheelPos=V3v(hx,hy+2.5,0);
 /* wheel pedestal + oak steering rope drum + coiled tiller rope */
-trimParts.push({g:new THREE.BoxGeometry(0.82,1.8,0.82),m:place(hx+0.15,hy+0.9,0,0),c:woodC});
-trimParts.push({g:new THREE.CylinderGeometry(0.45,0.45,1.0,10),m:place(hx-0.45,hy+2.15,0,0,1,1,1,0,Math.PI/2),c:woodC});
-trimParts.push({g:new THREE.TorusGeometry(0.48,0.08,5,10),m:place(hx-0.45,hy+2.15,0,Math.PI/2),c:ropeC});
-/* carved mahogany binnacle with brass corner trim, arched hood & dual brass lamps */
-trimParts.push({g:new THREE.BoxGeometry(1.36,1.85,1.52),m:place(hx+1.55,hy+0.92,0,0),c:woodC});
-for(const sx of [-0.66,0.66])for(const sz of [-0.74,0.74])trimParts.push({g:new THREE.BoxGeometry(0.14,1.92,0.14),m:place(hx+1.55+sx,hy+0.95,sz,0),c:brassC});
-trimParts.push({g:new THREE.CylinderGeometry(0.60,0.68,0.70,12),m:place(hx+1.55,hy+2.18,0,0),c:brassC});
-trimParts.push({g:new THREE.SphereGeometry(0.58,10,6,0,TAU,0,Math.PI/2),m:place(hx+1.55,hy+2.52,0,0),c:brassC});
-for(const sd of [-1,1])trimParts.push({g:new THREE.CylinderGeometry(0.14,0.18,0.42,8),m:place(hx+1.55,hy+2.18,sd*0.86,0),c:brassC});
+trimParts.push({g:new THREE.BoxGeometry(0.86,1.8,0.92),m:place(hx+0.15,hy+0.9,0,0),c:darkWoodC});
+trimParts.push({g:new THREE.BoxGeometry(1.12,0.22,1.18),m:place(hx+0.15,hy+0.11,0,0),c:darkWoodC});
+trimParts.push({g:new THREE.CylinderGeometry(0.45,0.45,1.0,12),m:place(hx-0.45,hy+2.15,0,0,1,1,1,0,Math.PI/2),c:woodC});
+trimParts.push({g:new THREE.TorusGeometry(0.48,0.08,6,12),m:place(hx-0.45,hy+2.15,0,Math.PI/2),c:ropeC});
+/* carved mahogany binnacle with antique brass corner trim, dome hood & dual brass lamps */
+trimParts.push({g:new THREE.BoxGeometry(1.36,1.85,1.52),m:place(hx+1.55,hy+0.92,0,0),c:darkWoodC});
+trimParts.push({g:new THREE.BoxGeometry(1.56,0.22,1.72),m:place(hx+1.55,hy+0.11,0,0),c:darkWoodC});
+for(const sx of [-0.66,0.66])for(const sz of [-0.74,0.74])brassParts.push({g:new THREE.BoxGeometry(0.14,1.92,0.14),m:place(hx+1.55+sx,hy+0.95,sz,0),c:brassC});
+brassParts.push({g:new THREE.CylinderGeometry(0.60,0.68,0.70,12),m:place(hx+1.55,hy+2.18,0,0),c:brassC});
+brassParts.push({g:new THREE.SphereGeometry(0.58,12,7,0,TAU,0,Math.PI/2),m:place(hx+1.55,hy+2.52,0,0),c:brassC});
+brassParts.push({g:new THREE.TorusGeometry(0.48,0.06,6,16),m:place(hx+0.84,hy+2.18,0,Math.PI/2),c:brassC});
+for(const sd of [-1,1])brassParts.push({g:new THREE.CylinderGeometry(0.14,0.18,0.42,8),m:place(hx+1.55,hy+2.18,sd*0.86,0),c:brassC});
 const compassPos=V3v(hx+0.84,hy+2.18,0);
-if(masts>=2){/* quarterdeck balustrade with newel posts, brass ball finials & stair treads */
+if(masts>=2){/* carved mahogany quarterdeck balustrade, turned balusters, bronze finials & twin companionway ladders */
 const qx=F.xF(0.24),qy=deckY(qx)+3.2,qw=F.bF(0.24)*F.fV(0.92)*0.9;
 for(const sd of [-1,1]){
-trimParts.push({g:new THREE.BoxGeometry(0.36,0.22,qw*0.76),m:place(qx,qy+1.68,sd*qw*0.62,0),c:brassC});
-trimParts.push({g:new THREE.BoxGeometry(0.38,1.82,0.38),m:place(qx,qy+0.91,sd*qw*0.24,0),c:woodC});
-trimParts.push({g:new THREE.SphereGeometry(0.24,7,5),m:place(qx,qy+1.96,sd*qw*0.24,0),c:brassC});
-for(let k=0;k<5;k++){const rz=sd*(qw*0.28+k*qw*0.18);
-trimParts.push({g:new THREE.CylinderGeometry(0.11,0.15,1.65,6),m:place(qx,qy+0.82,rz,0),c:woodC});}}
-for(const stp of [0,1,2])trimParts.push({g:new THREE.BoxGeometry(0.85,0.42,3.4),m:place(qx+0.55+stp*0.72,qy-0.55-stp*0.92,0,0),c:woodC});}
-/* bulwark shot garlands (racks of cannonballs along middeck sides) */
-for(const sd of [-1,1]){const gx=masts>=2?-3:0,gy=deckY(gx),gz=sd*(F.bF(F.tOf(gx))*F.fV(0.9)-2.0);
-trimParts.push({g:new THREE.BoxGeometry(4.2,0.36,0.9),m:place(gx,gy+0.2,gz,0),c:woodC});
-for(let k=-1;k<=1;k++)trimParts.push({g:new THREE.SphereGeometry(0.34,7,5),m:place(gx+k*1.1,gy+0.55,gz,0),c:ironC});}
+trimParts.push({g:new THREE.BoxGeometry(0.42,0.22,qw*0.76),m:place(qx,qy+1.70,sd*qw*0.62,0),c:darkWoodC});
+trimParts.push({g:new THREE.BoxGeometry(0.40,0.18,qw*0.76),m:place(qx,qy+0.14,sd*qw*0.62,0),c:darkWoodC});
+brassParts.push({g:new THREE.BoxGeometry(0.46,0.07,qw*0.76),m:place(qx,qy+1.84,sd*qw*0.62,0),c:brassC});
+trimParts.push({g:new THREE.BoxGeometry(0.44,1.90,0.44),m:place(qx,qy+0.95,sd*qw*0.24,0),c:darkWoodC});
+brassParts.push({g:new THREE.SphereGeometry(0.24,8,6),m:place(qx,qy+2.06,sd*qw*0.24,0),c:brassC});
+for(let k=0;k<6;k++){const rz=sd*(qw*0.29+k*qw*0.14);
+trimParts.push({g:new THREE.CylinderGeometry(0.085,0.145,1.58,7),m:place(qx,qy+0.88,rz,0),c:woodC});
+brassParts.push({g:new THREE.TorusGeometry(0.11,0.032,5,8),m:place(qx,qy+1.0,rz,0,1,1,1,Math.PI/2,0),c:brassC});}}
+/* wide central timber ladder with angled stringers, 4 treads & brass-capped handrails */
+for(const sd of [-1,1]){
+trimParts.push({g:rod(V3v(qx+0.15,qy-0.1,sd*1.85),V3v(qx+3.1,qy-3.2,sd*1.85),0.14,0.14,5),c:darkWoodC});
+trimParts.push({g:rod(V3v(qx+0.15,qy+1.4,sd*1.85),V3v(qx+3.1,qy-1.7,sd*1.85),0.10,0.10,5),c:darkWoodC});
+trimParts.push({g:rod(V3v(qx+3.1,qy-3.2,sd*1.85),V3v(qx+3.1,qy-1.7,sd*1.85),0.11,0.11,5),c:darkWoodC});
+brassParts.push({g:new THREE.SphereGeometry(0.16,6,5),m:place(qx+3.1,qy-1.6,sd*1.85,0),c:brassC});}
+for(const stp of [0,1,2,3])trimParts.push({g:new THREE.BoxGeometry(0.76,0.18,3.6),m:place(qx+0.5+stp*0.72,qy-0.45-stp*0.78,0,0),c:woodC});
+/* carved mahogany cabin skylight dome with amber glass panes & brass bars */
+const skx=qx-5.6,sky=deckY(skx)+3.2;
+trimParts.push({g:new THREE.BoxGeometry(4.2,0.72,4.4),m:place(skx,sky+0.36,0,0),c:darkWoodC});
+trimParts.push({g:new THREE.BoxGeometry(4.4,0.18,0.28),m:place(skx,sky+1.26,0,0),c:darkWoodC});
+for(const sd of [-1,1]){
+brassParts.push({g:new THREE.BoxGeometry(3.8,0.12,2.15),m:place(skx,sky+0.96,sd*1.02,0,1,1,1,-sd*0.32,0),c:glassC});
+for(const bx of [-1.2,0,1.2])brassParts.push({g:new THREE.BoxGeometry(0.12,0.18,2.2),m:place(skx+bx,sky+1.0,sd*1.02,0,1,1,1,-sd*0.32,0),c:brassC});}}
+/* bulwark shot garlands (racks of iron cannonballs along middeck sides) */
+for(const sd of [-1,1]){const gx=masts>=2?-3:0,gy=deckY(gx),gz=sd*(F.bF(F.tOf(gx))*F.fV(0.9)-2.1);
+trimParts.push({g:new THREE.BoxGeometry(4.8,0.36,0.96),m:place(gx,gy+0.2,gz,0),c:darkWoodC});
+for(let k=-2;k<=2;k++)ironParts.push({g:new THREE.SphereGeometry(0.32,8,6),m:place(gx+k*0.92,gy+0.54,gz,0),c:ironC});}
+/* main cargo hatch with raised oak coamings & 3D slatted timber grating over dark hold */
 {const cx=masts>=2?(MX[0]+MX[MX.length-1])/2:-7,cy=deckY(cx);
-trimParts.push({g:new THREE.BoxGeometry(8.5,0.55,6.2),m:place(cx,cy+0.25,0,0),c:woodC});
-trimParts.push({g:new THREE.BoxGeometry(7.2,0.62,4.9),m:place(cx,cy+0.27,0,0),c:C('#1a120a')});}
+trimParts.push({g:new THREE.BoxGeometry(9.0,0.68,6.6),m:place(cx,cy+0.34,0,0),c:darkWoodC});
+trimParts.push({g:new THREE.BoxGeometry(7.8,0.52,5.4),m:place(cx,cy+0.26,0,0),c:C('#140d07')});
+for(let gx=-3.4;gx<=3.41;gx+=0.85)trimParts.push({g:new THREE.BoxGeometry(0.24,0.18,5.5),m:place(cx+gx,cy+0.62,0,0),c:woodC});
+for(let gz=-2.3;gz<=2.31;gz+=0.76)trimParts.push({g:new THREE.BoxGeometry(7.9,0.14,0.22),m:place(cx,cy+0.68,gz,0),c:woodC});}
+/* ship's clinker-built jolly boat lashed on chocks amidships on larger vessels */
+if(masts>=3){const bx=MX[1]+9.2,by=deckY(bx);
+for(const ox of [-3.0,3.0])trimParts.push({g:new THREE.BoxGeometry(0.45,0.65,3.2),m:place(bx+ox,by+0.32,0,0),c:darkWoodC});
+trimParts.push({g:new THREE.CylinderGeometry(1.75,1.25,1.55,10,1,false,0,TAU),m:place(bx,by+1.15,0,0,2.8,1,0.92),c:woodC});
+trimParts.push({g:new THREE.CylinderGeometry(1.52,1.12,1.42,10),m:place(bx,by+1.26,0,0,2.55,1,0.78),c:darkWoodC});
+for(const tx of [-2.4,0,2.4])trimParts.push({g:new THREE.BoxGeometry(0.65,0.16,2.4),m:place(bx+tx,by+1.52,0,0),c:woodC});
+for(const ox of [-3.0,3.0])trimParts.push({g:new THREE.TorusGeometry(1.68,0.11,5,12),m:place(bx+ox,by+1.2,0,Math.PI/2,1,1,0.88),c:ropeC});}
 if(masts>=2){const capX=F.xF(0.16),capY=deckY(capX)+3.2;
-trimParts.push({g:new THREE.CylinderGeometry(1.1,1.35,2.2,8),m:place(capX,capY+1.1,0,0),c:woodC});
-trimParts.push({g:new THREE.CylinderGeometry(1.3,1.3,0.35,8),m:place(capX,capY+2.25,0,0),c:ironC});}
-/* --- fine deck dressing: lidded water casks, a lashed cargo crate, a stowed
-   spare spar, the ship's bell on its arch and the brass cage around the
-   stern lantern. All are baked into the same merged trim mesh. --- */
+trimParts.push({g:new THREE.CylinderGeometry(1.12,1.38,2.2,10),m:place(capX,capY+1.1,0,0),c:darkWoodC});
+ironParts.push({g:new THREE.CylinderGeometry(1.34,1.34,0.34,10),m:place(capX,capY+2.25,0,0),c:ironC});
+for(let b=0;b<4;b++)trimParts.push({g:new THREE.BoxGeometry(0.24,0.22,3.4),m:place(capX,capY+2.0,0,b*Math.PI/4),c:woodC});}
+/* --- fine deck dressing: lidded water casks, lashed cargo crate, stowed spare spar,
+   ship's brass bell on its belfry arch & brass cage around stern lantern --- */
 {const foreX=MX[MX.length-1];
 const bx=foreX-7.2,by=deckY(bx)+0.86;
 for(const sd of [-1,1]){const bz=sd*3.65;
-trimParts.push({g:new THREE.CylinderGeometry(0.82,0.92,1.7,10),m:place(bx,by,bz,0),c:woodC});
-trimParts.push({g:new THREE.CylinderGeometry(0.86,0.86,0.16,10),m:place(bx,by+0.6,bz,0),c:ironC});
-trimParts.push({g:new THREE.CylinderGeometry(0.86,0.86,0.16,10),m:place(bx,by-0.6,bz,0),c:ironC});
-trimParts.push({g:new THREE.CylinderGeometry(0.78,0.78,0.08,10),m:place(bx,by+0.87,bz,0),c:C('#5a3d24')});
+trimParts.push({g:new THREE.CylinderGeometry(0.82,0.92,1.7,12),m:place(bx,by,bz,0),c:woodC});
+ironParts.push({g:new THREE.CylinderGeometry(0.86,0.86,0.16,12),m:place(bx,by+0.6,bz,0),c:ironC});
+ironParts.push({g:new THREE.CylinderGeometry(0.86,0.86,0.16,12),m:place(bx,by-0.6,bz,0),c:ironC});
+trimParts.push({g:new THREE.CylinderGeometry(0.78,0.78,0.08,12),m:place(bx,by+0.87,bz,0),c:darkWoodC});
 trimParts.push({g:new THREE.BoxGeometry(0.22,0.1,0.22),m:place(bx,by+0.95,bz,0.3),c:C('#3a2a18')});}
 {const cx=foreX-5.1,cy=deckY(cx)+0.72,cz=3.75;
 trimParts.push({g:new THREE.BoxGeometry(1.5,1.34,1.5),m:place(cx,cy,cz,0.35),c:C('#7a5630')});
 trimParts.push({g:new THREE.BoxGeometry(1.62,0.18,1.62),m:place(cx,cy+0.58,cz,0.35),c:ropeC});
 trimParts.push({g:new THREE.BoxGeometry(1.62,0.18,1.62),m:place(cx,cy-0.58,cz,0.35),c:ropeC});}
 {const sx0=foreX-10.5,sx1=foreX-2.5,sz=-3.95;const sy0=deckY(sx0)+0.35,sy1=deckY(sx1)+0.35;
-trimParts.push({g:rod(V3v(sx0,sy0,sz),V3v(sx1,sy1,sz),0.28,0.18,5),c:C('#6a4a2c')});
-for(const sx of [sx0+1.5,sx1-1.5])trimParts.push({g:new THREE.TorusGeometry(0.33,0.09,5,8),m:place(sx,deckY(sx)+0.35,sz,Math.PI/2),c:ropeC});}
+trimParts.push({g:rod(V3v(sx0,sy0,sz),V3v(sx1,sy1,sz),0.28,0.18,6),c:C('#6a4a2c')});
+for(const sx of [sx0+1.5,sx1-1.5])trimParts.push({g:new THREE.TorusGeometry(0.33,0.09,5,10),m:place(sx,deckY(sx)+0.35,sz,Math.PI/2),c:ropeC});}
 {const kx=Math.min(foreX-4.2,8.0),ky=deckY(kx);
-for(const sd of [-1,1])trimParts.push({g:rod(V3v(kx,ky,sd*1.15),V3v(kx,ky+2.25,sd*1.15),0.22,0.18,5),c:woodC});
-trimParts.push({g:rod(V3v(kx,ky+2.25,-1.35),V3v(kx,ky+2.25,1.35),0.22,0.22,5),c:woodC});
-trimParts.push({g:new THREE.SphereGeometry(0.24,6,5),m:place(kx,ky+2.25,0,0),c:ironC});
-trimParts.push({g:rod(V3v(kx,ky+2.2,0),V3v(kx,ky+1.7,0),0.1,0.1,4),c:ironC});
-trimParts.push({g:new THREE.CylinderGeometry(0.28,0.62,0.72,10),m:place(kx,ky+1.36,0,0),c:brassC});
-trimParts.push({g:new THREE.SphereGeometry(0.28,8,6),m:place(kx,ky+1.75,0,0,1,0.6,1),c:brassC});
-trimParts.push({g:new THREE.SphereGeometry(0.14,5,4),m:place(kx,ky+0.95,0,0),c:ironC});}
+for(const sd of [-1,1])trimParts.push({g:rod(V3v(kx,ky,sd*1.15),V3v(kx,ky+2.25,sd*1.15),0.22,0.18,6),c:darkWoodC});
+trimParts.push({g:rod(V3v(kx,ky+2.25,-1.35),V3v(kx,ky+2.25,1.35),0.22,0.22,6),c:darkWoodC});
+ironParts.push({g:new THREE.SphereGeometry(0.24,6,5),m:place(kx,ky+2.25,0,0),c:ironC});
+ironParts.push({g:rod(V3v(kx,ky+2.2,0),V3v(kx,ky+1.7,0),0.1,0.1,4),c:ironC});
+brassParts.push({g:new THREE.CylinderGeometry(0.28,0.64,0.72,12),m:place(kx,ky+1.36,0,0),c:brassC});
+brassParts.push({g:new THREE.SphereGeometry(0.28,8,6),m:place(kx,ky+1.75,0,0,1,0.6,1),c:brassC});
+ironParts.push({g:new THREE.SphereGeometry(0.14,5,4),m:place(kx,ky+0.95,0,0),c:ironC});}
 {const sx=F.xF(0),sy=F.sF(0)+(masts>=2?3.2:0),lx=sx-2;
-for(const [dx,dz] of [[-1.28,-1.28],[1.28,-1.28],[-1.28,1.28],[1.28,1.28]])trimParts.push({g:rod(V3v(lx+dx,sy+3.0,dz),V3v(lx+dx,sy+5.15,dz),0.085,0.085,4),c:brassC});
-for(const ly of [3.0,5.15])trimParts.push({g:new THREE.TorusGeometry(1.28,0.10,5,14),m:place(lx,sy+ly,0,0,1,1,1,Math.PI/2,0),c:brassC});}}
+for(const [dx,dz] of [[-1.28,-1.28],[1.28,-1.28],[-1.28,1.28],[1.28,1.28]])brassParts.push({g:rod(V3v(lx+dx,sy+3.0,dz),V3v(lx+dx,sy+5.15,dz),0.085,0.085,4),c:brassC});
+for(const ly of [3.0,5.15])brassParts.push({g:new THREE.TorusGeometry(1.28,0.10,6,14),m:place(lx,sy+ly,0,0,1,1,1,Math.PI/2,0),c:brassC});}}
 const aft=0,fore=MX.length-1;
-const per=MX.map(()=>({spars:[],sq:[],fa:[],rig:[]}));
+const per=MX.map(()=>({spars:[],sq:[],fa:[],rig:[],trim:[],iron:[]}));
 MX.forEach((mx,i)=>{const PM=per[i];
 const H=MH[i],y0=deckY(mx);
 const isAft=(i===aft&&masts>1)||masts===1;
 const lat=kind==='lateen'||(kind==='mixed'&&isAft);
 const rake=lat?(st.rake||0.28)*0.5:0;
 const top=V3v(mx-Math.sin(rake)*H,y0+H*Math.cos(rake),0);
-PM.spars.push(rod(V3v(mx,y0-2,0),top,1.35,0.6,6));
-/* fife-rail with belaying pins & coiled rope rings around mast base */
+PM.spars.push(rod(V3v(mx,y0-2,0),top,1.38,0.58,8));
+/* mast iron woolding hoops along lower mast */
+for(const hf of [0.10,0.22,0.34,0.44]){const hx0=mx-Math.sin(rake)*H*hf,hy0=y0+H*Math.cos(rake)*hf;
+PM.iron.push({g:new THREE.TorusGeometry(1.38-(0.8*hf)+0.06,0.095,5,12),m:place(hx0,hy0,0,0,1,1,1,Math.PI/2,0),c:ironC});}
+/* fife-rail with turned belaying pins & coiled rope rings around mast base */
 for(const sd of [-1,1]){
-trimParts.push({g:new THREE.TorusGeometry(0.95,0.22,6,10),m:place(mx,y0+0.25,sd*1.85,0,1,1,1,Math.PI/2,0),c:ropeC});
-trimParts.push({g:new THREE.BoxGeometry(2.6,0.22,0.32),m:place(mx,y0+1.45,sd*1.95,0),c:woodC});
-for(const px of [-0.9,0,0.9])trimParts.push({g:new THREE.CylinderGeometry(0.06,0.08,0.58,5),m:place(mx+px,y0+1.62,sd*1.95,0),c:brassC});}
+trimParts.push({g:new THREE.TorusGeometry(0.95,0.22,6,12),m:place(mx,y0+0.25,sd*1.85,0,1,1,1,Math.PI/2,0),c:ropeC});
+trimParts.push({g:new THREE.BoxGeometry(2.8,0.22,0.34),m:place(mx,y0+1.45,sd*1.95,0),c:darkWoodC});
+for(const px of [-1.05,-0.35,0.35,1.05])brassParts.push({g:new THREE.CylinderGeometry(0.055,0.085,0.62,6),m:place(mx+px,y0+1.64,sd*1.95,0),c:brassC});}
 if(!lat&&kind!=='batten'){
 const ty=y0+H*0.5,tx=mx-Math.sin(rake)*H*0.5;
-PM.spars.push({isTop:true,g:new THREE.BoxGeometry(5.8,0.45,6.4),y:ty,x:tx});
-PM.spars.push({isTop:true,g:new THREE.BoxGeometry(0.45,0.75,6.6),y:ty+0.45,x:tx-2.8});
-PM.spars.push({isTop:true,g:new THREE.BoxGeometry(0.45,0.75,6.6),y:ty+0.45,x:tx+2.8});
-PM.spars.push({isTop:true,g:new THREE.BoxGeometry(6.0,0.75,0.45),y:ty+0.45,x:tx,z:-3.1});
-PM.spars.push({isTop:true,g:new THREE.BoxGeometry(6.0,0.75,0.45),y:ty+0.45,x:tx,z:3.1});
-/* crow's nest crosstrees, corner stanchions, raised rail, mast iron cap, blocks & signal rope */
-for(const cz of [-1.4,1.4])trimParts.push({g:new THREE.BoxGeometry(6.2,0.38,0.38),m:place(tx,ty-0.42,cz,0),c:woodC});
-for(const sx of [-2.8,2.8])for(const sz of [-3.1,3.1])trimParts.push({g:new THREE.BoxGeometry(0.22,1.65,0.22),m:place(tx+sx,ty+0.95,sz,0),c:woodC});
-for(const sd of [-1,1])trimParts.push({g:new THREE.BoxGeometry(5.8,0.18,0.22),m:place(tx,ty+1.72,sd*3.1,0),c:woodC});
-for(const sd of [-1,1])trimParts.push({g:new THREE.BoxGeometry(0.22,0.18,6.4),m:place(tx+sd*2.8,ty+1.72,0,0),c:woodC});
-trimParts.push({g:new THREE.TorusGeometry(1.05,0.18,6,10),m:place(tx,ty+0.95,0,0,1,1,1,Math.PI/2,0),c:ironC});
-trimParts.push({g:new THREE.TorusGeometry(0.7,0.16,5,10),m:place(tx+1.7,ty+0.36,1.8,0,1,1,1,Math.PI/2,0),c:ropeC});}
+PM.spars.push({isTop:true,g:new THREE.BoxGeometry(6.0,0.45,6.6),y:ty,x:tx});
+PM.spars.push({isTop:true,g:new THREE.BoxGeometry(0.45,0.75,6.8),y:ty+0.45,x:tx-2.9});
+PM.spars.push({isTop:true,g:new THREE.BoxGeometry(0.45,0.75,6.8),y:ty+0.45,x:tx+2.9});
+PM.spars.push({isTop:true,g:new THREE.BoxGeometry(6.2,0.75,0.45),y:ty+0.45,x:tx,z:-3.2});
+PM.spars.push({isTop:true,g:new THREE.BoxGeometry(6.2,0.75,0.45),y:ty+0.45,x:tx,z:3.2});
+/* crow's nest crosstrees, corner stanchions, raised rail, mast iron cap, blocks & futtock shrouds */
+for(const cz of [-1.5,1.5])PM.trim.push({g:new THREE.BoxGeometry(6.4,0.38,0.38),m:place(tx,ty-0.42,cz,0),c:darkWoodC});
+for(const sx of [-2.9,2.9])for(const sz of [-3.2,3.2])PM.trim.push({g:new THREE.BoxGeometry(0.24,1.72,0.24),m:place(tx+sx,ty+0.98,sz,0),c:darkWoodC});
+for(const sd of [-1,1])PM.trim.push({g:new THREE.BoxGeometry(6.0,0.20,0.24),m:place(tx,ty+1.78,sd*3.2,0),c:darkWoodC});
+for(const sd of [-1,1])PM.trim.push({g:new THREE.BoxGeometry(0.24,0.20,6.6),m:place(tx+sd*2.9,ty+1.78,0,0),c:darkWoodC});
+PM.iron.push({g:new THREE.TorusGeometry(1.06,0.18,6,12),m:place(tx,ty+0.95,0,0,1,1,1,Math.PI/2,0),c:ironC});
+PM.trim.push({g:new THREE.TorusGeometry(0.7,0.16,5,10),m:place(tx+1.7,ty+0.36,1.8,0,1,1,1,Math.PI/2,0),c:ropeC});
+for(const sd of [-1,1])for(const dx of [-1.6,0,1.6])PM.rig.push(tx+dx,ty-0.2,sd*3.0,tx+dx*0.35,ty-4.8,sd*1.2);}
 else{const ty=y0+H*0.56,tx=mx-Math.sin(rake)*H*0.56;
-trimParts.push({g:new THREE.BoxGeometry(0.45,0.35,4.2),m:place(tx,ty,0,0),c:woodC});}
+PM.trim.push({g:new THREE.BoxGeometry(0.45,0.35,4.2),m:place(tx,ty,0,0),c:darkWoodC});}
 const wScale=(masts===1?0.95:(i===fore&&masts>1?0.93:(isAft&&masts===3?0.78:1)));
 if(kind==='batten'){
 const L=30*wScale,x0=mx-L*0.72,x1=mx+L*0.28,yb=y0+H*0.18,yt=y0+H*0.86;
 PM.fa.push(faSail(V3v(x0,yb,0),V3v(x1,yb,0),V3v(x1+2,yt,0),V3v(x0-4,yt+2,0),3));
-for(let k=0;k<=5;k++){const y=yb+(yt-yb)*k/5;PM.spars.push(rod(V3v(x0-2*k/5,y,0.4),V3v(x1+2*k/5,y,0.4),0.45,0.45,4));}}
+for(let k=0;k<=5;k++){const y=yb+(yt-yb)*k/5;PM.spars.push(rod(V3v(x0-2*k/5,y,0.4),V3v(x1+2*k/5,y,0.4),0.45,0.38,5));}}
 else if(lat){
 const L=42*wScale,Fp=V3v(mx+L*0.52,y0+7,0),Ap=V3v(mx-L*0.48,y0+H*1.02,0),Cp=V3v(mx-L*0.3,y0+4.5,0);
 PM.fa.push(faSail(Fp,Ap,Ap,Cp,5));
-PM.spars.push(rod(V3v(Fp.x+3,Fp.y-1.5,0),V3v(Ap.x-2,Ap.y+1,0),0.8,0.55,5));}
+PM.spars.push(rod(V3v(Fp.x+3,Fp.y-1.5,0),V3v(Ap.x-2,Ap.y+1,0),0.82,0.42,6));}
 else{
 const W0=31*wScale;
 const rows=[[0.2,0.45,1.0],[0.5,0.71,0.82]];if(masts===3&&!isAft)rows.push([0.74,0.9,0.62]);
-for(const [a,b,k] of rows){const w=W0*k;PM.sq.push(sqSail(mx+1.2,y0+H*a,y0+H*b,w,4.5*k));
-PM.spars.push(rod(V3v(mx+1,y0+H*b,-w*0.55),V3v(mx+1,y0+H*b,w*0.55),0.65,0.65,5));
-PM.spars.push(rod(V3v(mx+1,y0+H*a,-w*0.5),V3v(mx+1,y0+H*a,w*0.5),0.5,0.5,4));}
+for(const [a,b,k] of rows){const w=W0*k;PM.sq.push(sqSail(mx+1.2,y0+H*a,y0+H*b,w,4.8*k));
+/* tapered upper & lower yards with iron parrel collar, yardarm lifts & catenary footropes */
+const yTop=y0+H*b,yBot=y0+H*a,hwT=w*0.56,hwB=w*0.52;
+addTaper(PM.spars,mx+1.0,yTop,hwT,0.72*Math.max(0.7,k),0.26*Math.max(0.7,k));
+addTaper(PM.spars,mx+1.0,yBot,hwB,0.56*Math.max(0.7,k),0.22*Math.max(0.7,k));
+PM.iron.push({g:new THREE.TorusGeometry(1.15,0.12,5,10),m:place(mx+0.4,yTop,0,0,1,1,1,Math.PI/2,0),c:ironC});
+for(const sd of [-1,1]){
+PM.iron.push({g:new THREE.TorusGeometry(0.32,0.06,4,8),m:place(mx+1.0,yTop,sd*(hwT-0.6),0,1,1,1,0,Math.PI/2),c:ironC});
+PM.rig.push(mx,yTop+Math.min(11,H*0.22),0,mx+1.0,yTop,sd*(hwT-0.4));
+/* footrope & 2 stirrups hanging below upper yard */
+PM.rig.push(mx+0.9,yTop-0.1,sd*hwT*0.92,mx+0.9,yTop-1.35,sd*hwT*0.5);
+PM.rig.push(mx+0.9,yTop-1.35,sd*hwT*0.5,mx+0.9,yTop-1.55,0);
+PM.rig.push(mx+0.9,yTop-0.2,sd*hwT*0.48,mx+0.9,yTop-1.35,sd*hwT*0.48);
+/* clew lines from lower yard tips up into sail corners */
+PM.rig.push(mx+1.0,yBot,sd*hwB*0.95,mx+1.0,yBot+1.1,sd*w*0.48);}}
 if(isAft&&masts>1){const gx=mx-1;PM.fa.push(faSail(V3v(gx,y0+H*0.12,0),V3v(gx-19,y0+H*0.1,0),V3v(gx-17,y0+H*0.62,0),V3v(gx,y0+H*0.5,0),3));
-PM.spars.push(rod(V3v(gx,y0+H*0.11,0),V3v(gx-22,y0+H*0.09,0),0.6,0.5,4));PM.spars.push(rod(V3v(gx,y0+H*0.5,0),V3v(gx-18,y0+H*0.64,0),0.55,0.45,4));}}
-/* standing rigging: shrouds, chainwales, ratlines & stays */
+PM.spars.push(rod(V3v(gx,y0+H*0.11,0),V3v(gx-22,y0+H*0.09,0),0.6,0.34,5));PM.spars.push(rod(V3v(gx,y0+H*0.5,0),V3v(gx-18,y0+H*0.64,0),0.55,0.30,5));}}
+/* standing rigging: shrouds, chainwales, 3D deadeyes, chainplates, ratlines & stays */
 for(const sd of [-1,1]){
 const chT=F.tOf(mx-2),chY=F.sF(chT)-0.6,chZ=sd*F.bF(chT)*F.fV(0.92);
-trimParts.push({g:new THREE.BoxGeometry(8.5,0.45,1.4),m:place(mx-2,chY,chZ+sd*0.55,0),c:trimC});
+trimParts.push({g:new THREE.BoxGeometry(9.2,0.48,1.55),m:place(mx-2,chY,chZ+sd*0.6,0),c:darkWoodC});
 const topX=mx-Math.sin(rake)*H*0.62,topY=y0+H*0.62;
 const tF=F.tOf(mx-5),tA=F.tOf(mx+1);
 const p0=[mx-5,F.sF(tF)-0.4,sd*F.bF(tF)*F.fV(0.92)],p1=[mx+1,F.sF(tA)-0.4,sd*F.bF(tA)*F.fV(0.92)];
-for(const dx of [-5,-2,1]){const tx=mx+dx,t=F.tOf(tx);
-PM.rig.push(topX,topY,0,tx,F.sF(t)-0.4,sd*F.bF(t)*F.fV(0.92));
-if(dx===-2)shrouds.push({mi:i,sd,a:[tx,F.sF(t)-0.4,sd*F.bF(t)*F.fV(0.92)*0.97],b:[topX,topY,0]});}
-for(let r=1;r<=6;r++){const u=r/7.5;
+for(const dx of [-5,-2,1]){const tx=mx+dx,t=F.tOf(tx),tz=sd*F.bF(t)*F.fV(0.92),ty0=F.sF(t)-0.4;
+PM.rig.push(topX,topY,0,tx,ty0,tz);
+trimParts.push({g:new THREE.CylinderGeometry(0.32,0.32,0.22,8),m:place(tx,ty0+0.3,tz+sd*0.45,0,1,1,1,Math.PI/2,0),c:darkWoodC});
+ironParts.push({g:new THREE.BoxGeometry(0.14,2.1,0.16),m:place(tx,ty0-1.0,tz+sd*0.52,0),c:ironC});
+if(dx===-2)shrouds.push({mi:i,sd,a:[tx,ty0,tz*0.97],b:[topX,topY,0]});}
+for(let r=1;r<=8;r++){const u=r/9.5;
 PM.rig.push(p0[0]+(topX-p0[0])*u,p0[1]+(topY-p0[1])*u,p0[2]*(1-u),p1[0]+(topX-p1[0])*u,p1[1]+(topY-p1[1])*u,p1[2]*(1-u));}}
-if(i===fore&&hasBowsprit){PM.rig.push(top.x,top.y,0,tip.x,tip.y,0);PM.rig.push(bowX+2,bowY-3,0,tip.x,tip.y,0);}
-if(i<fore){const nx=MX[i+1];PM.rig.push(top.x,top.y,0,nx,deckY(nx)+MH[i+1]*0.4,0);}
+if(i===fore&&hasBowsprit){PM.rig.push(top.x,top.y,0,jibTip.x,jibTip.y,0);PM.rig.push(top.x,top.y*0.84,0,tip.x,tip.y,0);PM.rig.push(bowX+2,bowY-3,0,tip.x,tip.y,0);}
+if(i<fore){const nx=MX[i+1];PM.rig.push(top.x,top.y,0,nx,deckY(nx)+MH[i+1]*0.42,0);PM.rig.push(top.x,top.y*0.72,0,nx,deckY(nx)+MH[i+1]*0.26,0);}
 if(i===aft&&masts>1)PM.rig.push(top.x,top.y,0,F.xF(0)+2,F.sF(0)+3,0);});
-/* the headsail from bowsprit to foremast */
+/* the headsail from bowsprit to foremast + attach bowsprit standing stays */
+if(rig.length)per[fore].rig.push(...rig);
 if(hasBowsprit&&kind!=='lateen'){const fx=MX[fore],fy=deckY(fx);per[fore].fa.push(faSail(tip,V3v(fx+1.5,fy+MH[fore]*0.78,0),V3v(fx+1.5,fy+MH[fore]*0.78,0),V3v(fx+9,fy+5,0),3));}
 const topFix=list=>list.map(s=>{if(s.isTop){const g=s.g;g.translate(s.x,s.y,s.z||0);return g;}return s;});
 const sparGeos=topFix(spars);
 /* each mast is its own piece, pivoting at its foot, so it can be shot away */
 const mastParts=per.map((pp,i)=>({x:MX[i],y0:deckY(MX[i]),spars:mergePlain(topFix(pp.spars)),sq:mergePlain(pp.sq),fa:mergePlain(pp.fa),
+trim:pp.trim.length?merge(pp.trim):null,iron:pp.iron.length?merge(pp.iron):null,
 rig:(()=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pp.rig,3));return g;})()}));
 const mainI=MX.length>1?MX.length-2:0;
 const mRake=(kind==='lateen'||(kind==='mixed'&&(mainI===aft&&masts>1||masts===1)))?(st.rake||0.28)*0.5:0;
 const mFrac=(kind!=='lateen'&&kind!=='batten')?0.5:0.56;
 const crowNest=V3v(MX[mainI]-Math.sin(mRake)*MH[mainI]*mFrac,deckY(MX[mainI])+MH[mainI]*mFrac+0.4,0);
-M={F,shrouds,mastParts,mainI,deck:mergePlain(decks),hull,castle:mergePlain(castles),spars:mergePlain(sparGeos),trim:merge(trimParts),wheelGeo,wheelPos,compassPos,
+M={F,shrouds,mastParts,mainI,deck:mergePlain(decks),hull,castle:mergePlain(castles),spars:mergePlain(sparGeos),
+trim:merge(trimParts),brass:brassParts.length?merge(brassParts):null,iron:ironParts.length?merge(ironParts):null,
+wheelGeo,wheelBrassGeo,wheelPos,compassPos,
 mainTop:V3v(MX[mainI],deckY(MX[mainI])+MH[mainI],0),
 crowNest,
-camWheel:V3v(hx-9.0,hy+8.2,0),
+camWheel:V3v(hx-7.8,hy+8.0,0),
 camNest:V3v(MX[mainI]+1.8,deckY(MX[mainI])+MH[mainI]*0.90+3.2,0),
 camBow:V3v(bowX-8.0,bowY+14.0,0),
 stern:V3v(F.xF(0)-1,F.sF(0)+(masts>=2?3.2:0),0),bow:V3v(bowX,bowY,0)};
@@ -9605,39 +9716,69 @@ const figGeo=merge([
 ]);
 const lampGeo=new THREE.SphereGeometry(1.3,8,6);const staffGeo=new THREE.CylinderGeometry(0.45,0.45,14,4);
 const compassGeo=new THREE.CircleGeometry(0.46,16);compassGeo.rotateY(-Math.PI/2);
-/* Dedicated Captain figure standing at the helm (origin at feet, facing +X) */
-const captainGeo=merge([
-/* dark cuffed sea boots */
-{g:new THREE.CylinderGeometry(0.28,0.24,1.0,7),m:place(0,0.5,-0.34,0),c:C('#1c1510')},
-{g:new THREE.CylinderGeometry(0.28,0.24,1.0,7),m:place(0,0.5,0.34,0),c:C('#1c1510')},
-{g:new THREE.BoxGeometry(0.55,0.22,0.34),m:place(0.16,0.11,-0.34,0),c:C('#16100c')},
-{g:new THREE.BoxGeometry(0.55,0.22,0.34),m:place(0.16,0.11,0.34,0),c:C('#16100c')},
-/* cream breeches */
-{g:new THREE.CylinderGeometry(0.32,0.27,0.95,7),m:place(0,1.4,0.34,0),c:C('#e6dcc2')},
-{g:new THREE.CylinderGeometry(0.32,0.27,0.95,7),m:place(0,1.4,-0.34,0),c:C('#e6dcc2')},
-/* tailored navy frock coat + flared coattails + gold lapels/buttons */
-{g:new THREE.CylinderGeometry(0.68,0.56,1.65,8),m:place(0,2.55,0,0,0.72,1,1.1),c:C('#1b3054')},
-{g:new THREE.BoxGeometry(0.58,0.92,1.18),m:place(-0.22,1.65,0,0,1,1,1,0,-0.22),c:C('#162745')},
-{g:new THREE.BoxGeometry(0.12,1.15,0.56),m:place(0.45,2.62,0,0),c:C('#d8ae3e')},
-/* crimson waist sash, white ruffled cravat & sword scabbard */
-{g:new THREE.CylinderGeometry(0.60,0.60,0.22,8),m:place(0,1.92,0,0,0.74,1,1.12),c:C('#9e2620')},
-{g:new THREE.BoxGeometry(0.2,0.36,0.3),m:place(0.46,3.18,0,0),c:C('#f4efe4')},
-{g:rod(V3v(-0.15,1.88,0.66),V3v(-1.35,0.75,0.88),0.075,0.055,5),c:C('#23252a')},
-{g:new THREE.SphereGeometry(0.12,5,4),m:place(0.0,1.92,0.68,0),c:C('#d8ae3e')},
-/* sculpted gold fringed shoulder epaulets */
-{g:new THREE.CylinderGeometry(0.32,0.38,0.22,7),m:place(0,3.26,0.78,0,1,1,1,0.3,0),c:C('#d8ae3e')},
-{g:new THREE.CylinderGeometry(0.32,0.38,0.22,7),m:place(0,3.26,-0.78,0,1,1,1,-0.3,0),c:C('#d8ae3e')},
-/* reaching arms gripping the ship's wheel */
-{g:rod(V3v(0.05,3.15,0.72),V3v(1.25,2.68,0.76),0.2,0.17,6),c:C('#1b3054')},
-{g:rod(V3v(0.05,3.15,-0.72),V3v(1.25,2.68,-0.76),0.2,0.17,6),c:C('#1b3054')},
-{g:new THREE.SphereGeometry(0.17,6,5),m:place(1.32,2.66,0.76,0),c:C('#d4a27c')},
-{g:new THREE.SphereGeometry(0.17,6,5),m:place(1.32,2.66,-0.76,0),c:C('#d4a27c')},
-/* head, tricorn captain's hat, gold brim trim & crimson/white plume */
-{g:new THREE.SphereGeometry(0.46,9,7),m:place(0.04,3.72,0,0),c:C('#d4a27c')},
-{g:new THREE.CylinderGeometry(0.46,0.50,0.38,8),m:place(0.02,4.1,0,0),c:C('#1a1816')},
-{g:new THREE.CylinderGeometry(0.92,0.92,0.10,3),m:place(0.02,3.96,0,Math.PI/6),c:C('#1a1816')},
-{g:new THREE.CylinderGeometry(0.96,0.96,0.06,3),m:place(0.02,3.93,0,Math.PI/6),c:C('#d8ae3e')},
-{g:new THREE.ConeGeometry(0.18,0.95,5),m:place(-0.22,4.35,0.28,0,1,1,1,0.25,0.55),c:C('#e8dfd0')}
+/* Sculpted multi-material Captain figure at the helm (origin at feet, facing +X) */
+const capClothGeo=merge([
+/* cream knee breeches */
+{g:new THREE.CylinderGeometry(0.30,0.24,0.92,9),m:place(0.02,1.42,0.30,0),c:C('#ded4bc')},
+{g:new THREE.CylinderGeometry(0.30,0.24,0.92,9),m:place(0.02,1.42,-0.30,0),c:C('#ded4bc')},
+/* tailored navy broadcloth frock coat: tapered waist, broad shoulders, curved back skirts & vent */
+{g:new THREE.CylinderGeometry(0.64,0.44,1.35,10),m:place(0,2.62,0,0,0.68,1,1.12),c:C('#213b64')},
+{g:new THREE.CylinderGeometry(0.46,0.66,0.88,10),m:place(-0.10,1.68,0,0,0.72,1,1.16),c:C('#1b3154')},
+{g:new THREE.BoxGeometry(0.16,0.82,0.06),m:place(-0.46,1.66,0,0,1,1,1,0,-0.16),c:C('#0e192c')},
+/* sculpted back vent pleat flaps & red coat cuff turnbacks */
+{g:new THREE.BoxGeometry(0.24,0.76,0.40),m:place(-0.34,1.68,0.30,0,1,1,1,0.08,-0.18),c:C('#162642')},
+{g:new THREE.BoxGeometry(0.24,0.76,0.40),m:place(-0.34,1.68,-0.30,0,1,1,1,-0.08,-0.18),c:C('#162642')},
+/* diagonal crimson officer's baldric sash across back & waist sash */
+{g:new THREE.CylinderGeometry(0.48,0.48,0.20,10),m:place(0,1.98,0,0,0.72,1,1.14),c:C('#8e221c')},
+{g:rod(V3v(-0.34,3.15,-0.46),V3v(-0.34,1.98,0.46),0.10,0.10,5),c:C('#8e221c')},
+{g:rod(V3v(0.32,3.15,-0.46),V3v(0.32,1.98,0.46),0.10,0.10,5),c:C('#8e221c')},
+/* white ruffled cravat & shirt cuffs */
+{g:new THREE.BoxGeometry(0.18,0.34,0.28),m:place(0.40,3.18,0,0),c:C('#ece6da')},
+{g:new THREE.CylinderGeometry(0.18,0.18,0.16,8),m:place(1.06,2.76,0.82,0,1,1,1,0,1.35),c:C('#ece6da')},
+{g:new THREE.CylinderGeometry(0.18,0.18,0.16,8),m:place(1.06,2.76,-0.82,0,1,1,1,0,1.35),c:C('#ece6da')},
+/* rounded shoulders + elbow-bent arms gripping the 10-spoke wheel */
+{g:new THREE.SphereGeometry(0.28,8,6),m:place(0.0,3.14,0.72,0),c:C('#1a2c4a')},
+{g:new THREE.SphereGeometry(0.28,8,6),m:place(0.0,3.14,-0.72,0),c:C('#1a2c4a')},
+{g:rod(V3v(0.0,3.12,0.74),V3v(0.46,2.68,0.92),0.21,0.18,7),c:C('#1a2c4a')},
+{g:rod(V3v(0.46,2.68,0.92),V3v(1.18,2.72,0.82),0.18,0.15,7),c:C('#1a2c4a')},
+{g:rod(V3v(0.0,3.12,-0.74),V3v(0.46,2.68,-0.92),0.21,0.18,7),c:C('#1a2c4a')},
+{g:rod(V3v(0.46,2.68,-0.92),V3v(1.18,2.72,-0.82),0.18,0.15,7),c:C('#1a2c4a')},
+{g:new THREE.SphereGeometry(0.155,7,6),m:place(1.26,2.72,0.80,0),c:C('#d0a078')},
+{g:new THREE.SphereGeometry(0.155,7,6),m:place(1.26,2.72,-0.80,0),c:C('#d0a078')},
+/* sculpted neck, head, dark tied hair queue with ribbon bow, turned-up felt tricorn & ostrich plume */
+{g:new THREE.CylinderGeometry(0.18,0.22,0.34,8),m:place(0.04,3.38,0,0),c:C('#d0a078')},
+{g:new THREE.SphereGeometry(0.40,11,8),m:place(0.06,3.72,0,0),c:C('#d0a078')},
+{g:new THREE.SphereGeometry(0.41,10,7,0,TAU,0,Math.PI*0.62),m:place(-0.02,3.78,0,0),c:C('#261d17')},
+{g:rod(V3v(-0.34,3.62,0),V3v(-0.56,3.02,0),0.12,0.075,6),c:C('#261d17')},
+{g:new THREE.BoxGeometry(0.09,0.08,0.24),m:place(-0.46,3.26,0,0),c:C('#111010')},
+{g:new THREE.CylinderGeometry(0.42,0.46,0.34,10),m:place(0.04,4.06,0,0),c:C('#181614')},
+{g:new THREE.CylinderGeometry(0.94,0.84,0.12,3),m:place(0.02,3.98,0,Math.PI/6),c:C('#181614')},
+{g:new THREE.BoxGeometry(0.12,0.36,1.12),m:place(-0.40,4.10,0,0,1,1,1,0,0.30),c:C('#181614')},
+{g:rod(V3v(-0.18,4.28,0.26),V3v(-0.52,4.68,0.52),0.12,0.04,6),c:C('#ebe2d2')}
+]);
+const capBrassGeo=merge([
+/* aged antique-gold epaulets with subtle fringe, front lapel, back coat-tail buttons & hat lace */
+{g:new THREE.BoxGeometry(0.10,1.02,0.44),m:place(0.40,2.62,0,0),c:C('#b88e3e')},
+{g:new THREE.CylinderGeometry(0.24,0.28,0.14,9),m:place(0.0,3.30,0.72,0,1,1,1,0.24,0),c:C('#b88e3e')},
+{g:new THREE.CylinderGeometry(0.24,0.28,0.14,9),m:place(0.0,3.30,-0.72,0,1,1,1,-0.24,0),c:C('#b88e3e')},
+{g:new THREE.CylinderGeometry(0.28,0.30,0.12,9),m:place(0.0,3.20,0.76,0,1,1,1,0.24,0),c:C('#96702b')},
+{g:new THREE.CylinderGeometry(0.28,0.30,0.12,9),m:place(0.0,3.20,-0.76,0,1,1,1,-0.24,0),c:C('#96702b')},
+{g:new THREE.SphereGeometry(0.065,5,4),m:place(-0.44,2.04,0.14,0),c:C('#b88e3e')},
+{g:new THREE.SphereGeometry(0.065,5,4),m:place(-0.44,2.04,-0.14,0),c:C('#b88e3e')},
+{g:new THREE.SphereGeometry(0.065,5,4),m:place(-0.50,1.62,0.18,0),c:C('#b88e3e')},
+{g:new THREE.SphereGeometry(0.065,5,4),m:place(-0.50,1.62,-0.18,0),c:C('#b88e3e')},
+{g:new THREE.CylinderGeometry(0.97,0.88,0.055,3),m:place(0.02,3.95,0,Math.PI/6),c:C('#b88e3e')},
+{g:new THREE.SphereGeometry(0.11,6,5),m:place(-0.02,1.98,0.62,0),c:C('#b88e3e')}
+]);
+const capLeatherGeo=merge([
+/* dark cuffed sea boots, belt buckle mount & curved hanger sword scabbard */
+{g:new THREE.CylinderGeometry(0.25,0.21,1.02,9),m:place(0,0.52,-0.30,0),c:C('#1b1410')},
+{g:new THREE.CylinderGeometry(0.25,0.21,1.02,9),m:place(0,0.52,0.30,0),c:C('#1b1410')},
+{g:new THREE.CylinderGeometry(0.29,0.26,0.22,9),m:place(0,0.96,-0.30,0),c:C('#2a1e16')},
+{g:new THREE.CylinderGeometry(0.29,0.26,0.22,9),m:place(0,0.96,0.30,0),c:C('#2a1e16')},
+{g:new THREE.BoxGeometry(0.54,0.20,0.32),m:place(0.16,0.10,-0.30,0),c:C('#140f0c')},
+{g:new THREE.BoxGeometry(0.54,0.20,0.32),m:place(0.16,0.10,0.30,0),c:C('#140f0c')},
+{g:rod(V3v(-0.18,1.92,0.60),V3v(-1.42,0.72,0.84),0.068,0.046,6),c:C('#222428')}
 ]);
 /* battle damage painted by the shader: scorch and shot holes on the hull,
    torn holes through the canvas -- both growing with the damage taken */
@@ -9664,23 +9805,31 @@ const M=shipModel(styleI,masts);
 const grp=new THREE.Group(),body=new THREE.Group();grp.add(body);
 const hullMat=new THREE.MeshStandardMaterial({bumpMap:hullBumpTex,bumpScale:0.46,roughnessMap:hullRoughTex,roughness:1.0,side:THREE.DoubleSide,envMapIntensity:0.85});
 const dmgU={uDmg:{value:0},uSeed:{value:Math.random()*50}};hullMat.onBeforeCompile=hullDamageShader(dmgU);
-const sailMat=new THREE.MeshStandardMaterial({map:opts&&opts.cross?crossTex:sailTex,bumpMap:sailBumpTex,bumpScale:0.26,color:'#f4ead8',roughness:0.86,side:THREE.DoubleSide,envMapIntensity:0.62,emissive:'#1a1712'});
-const flagMat=new THREE.MeshStandardMaterial({map:flagTex,bumpMap:flagBumpTex,bumpScale:0.22,color:'#2e9e8f',side:THREE.DoubleSide,roughness:0.76,envMapIntensity:0.55});
+const sailMat=new THREE.MeshStandardMaterial({map:opts&&opts.cross?crossTex:sailTex,bumpMap:sailBumpTex,bumpScale:0.20,color:'#f7f1e4',roughness:0.88,side:THREE.DoubleSide,envMapIntensity:0.52,emissive:'#262015',emissiveIntensity:0.35});
+const flagMat=new THREE.MeshStandardMaterial({map:flagTex,bumpMap:flagBumpTex,bumpScale:0.22,color:'#2e9e8f',side:THREE.DoubleSide,roughness:0.78,envMapIntensity:0.48});
 sailMat.onBeforeCompile=sailHoleShader(dmgU);
 const add=(g,m,cast)=>{if(!g)return null;const o=new THREE.Mesh(g,m);o.castShadow=!!cast;o.receiveShadow=true;body.add(o);return o;};
-add(M.hull,hullMat,true);add(M.deck,deckMat,false);add(M.castle,hullMat,true);add(M.spars,sparMat,true);add(M.trim,trimMat,true);
-const wheel=M.wheelGeo?new THREE.Mesh(M.wheelGeo,trimMat):null;
-if(wheel){wheel.position.copy(M.wheelPos);wheel.castShadow=true;wheel.receiveShadow=true;body.add(wheel);}
+add(M.hull,hullMat,true);add(M.deck,deckMat,false);add(M.castle,hullMat,true);add(M.spars,sparMat,true);
+add(M.trim,trimMat,true);add(M.brass,brassMat,true);add(M.iron,ironMat,true);
+let wheel=null;
+if(M.wheelGeo){wheel=new THREE.Group();wheel.position.copy(M.wheelPos);
+const ww=new THREE.Mesh(M.wheelGeo,trimMat);ww.castShadow=true;ww.receiveShadow=true;wheel.add(ww);
+if(M.wheelBrassGeo){const wb=new THREE.Mesh(M.wheelBrassGeo,brassMat);wb.castShadow=true;wb.receiveShadow=true;wheel.add(wb);}
+body.add(wheel);}
 const compassDial=M.compassPos?new THREE.Mesh(compassGeo,compassMat):null;
 if(compassDial){compassDial.position.copy(M.compassPos);body.add(compassDial);}
-const captain=M.wheelPos?new THREE.Mesh(captainGeo,trimMat):null;
-if(captain){captain.position.set(M.wheelPos.x-1.75,M.wheelPos.y-2.5,0);captain.userData.baseY=captain.position.y;captain.castShadow=true;captain.receiveShadow=true;body.add(captain);}
+let captain=null;
+if(M.wheelPos){captain=new THREE.Group();
+const cpA=new THREE.Mesh(capClothGeo,capMat);cpA.castShadow=true;cpA.receiveShadow=true;captain.add(cpA);
+const cpB=new THREE.Mesh(capBrassGeo,brassMat);cpB.castShadow=true;cpB.receiveShadow=true;captain.add(cpB);
+const cpC=new THREE.Mesh(capLeatherGeo,ironMat);cpC.castShadow=true;cpC.receiveShadow=true;captain.add(cpC);
+captain.position.set(M.wheelPos.x-1.65,M.wheelPos.y-2.5,0);captain.userData.baseY=captain.position.y;body.add(captain);}
 /* masts: each on its own pivot at the deck, sails on a pivot at the mast so
    they fill and swing about the mast itself */
 const mastG=M.mastParts.map((mp,i)=>{const g=new THREE.Group();g.position.set(mp.x,mp.y0,0);body.add(g);
 const inner=new THREE.Group();inner.position.set(-mp.x,-mp.y0,0);g.add(inner);
 const put=(geo,mat,cast,par)=>{if(!geo)return null;const o=new THREE.Mesh(geo,mat);o.castShadow=!!cast;o.receiveShadow=true;par.add(o);return o;};
-put(mp.spars,sparMat,true,inner);
+put(mp.spars,sparMat,true,inner);put(mp.trim,trimMat,true,inner);put(mp.iron,ironMat,true,inner);
 const sqP=new THREE.Group();sqP.position.set(mp.x,0,0);inner.add(sqP);const sqI=new THREE.Group();sqI.position.set(-mp.x,0,0);sqP.add(sqI);
 put(mp.sq,sailMat,true,sqI);
 const faP=new THREE.Group();inner.add(faP);put(mp.fa,sailMat,true,faP);
@@ -9812,17 +9961,37 @@ for(const [s,V] of shipViews)if(V.seen!==frameNo){dropShipView(V);shipViews.dele
 const CREW_MAX=700;
 const crewK=(()=>{
 const box=(w,h,d,x,y,z,c)=>{const g=new THREE.BoxGeometry(d,h,w);g.translate(x,y,z);return{g,c:C(c)};};
-const sph=(r,x,y,z,c)=>({g:new THREE.SphereGeometry(r,8,6),m:place(x,y,z,0),c:C(c)});
-const cyl=(r0,r1,h,x,y,z,c)=>({g:new THREE.CylinderGeometry(r0,r1,h,8),m:place(x,y,z,0),c:C(c)});
+const sph=(r,x,y,z,c)=>({g:new THREE.SphereGeometry(r,10,7),m:place(x,y,z,0),c:C(c)});
+const cyl=(r0,r1,h,x,y,z,c,sx=1,sz=1)=>({g:new THREE.CylinderGeometry(r0,r1,h,10),m:place(x,y,z,0,sx,1,sz),c:C(c)});
 return{
-/* torso stands on the hips pivot */
-torso:merge([box(1.15,1.7,0.74,0,0.85,0,'#ffffff'),box(1.2,0.24,0.8,0,0.12,0,'#4a3a2a')]),
-/* head sits on the neck pivot: skin, a tarred hat */
-head:merge([cyl(0.2,0.24,0.3,0,0.12,0,'#c89a74'),sph(0.52,0.04,0.62,0,'#c89a74'),cyl(0.62,0.66,0.26,0,1.02,0,'#23211f'),cyl(0.34,0.5,0.3,0,1.24,0,'#23211f')]),
-/* an arm hangs from the shoulder pivot */
-arm:merge([box(0.34,1.3,0.36,0,-0.62,0,'#ffffff'),sph(0.21,0.02,-1.4,0,'#d8d0c8')]),
-/* a leg hangs from the hip pivot, shoe at the foot */
-leg:merge([box(0.44,1.9,0.5,0,-0.95,0,'#ffffff'),box(0.46,0.2,0.66,0.1,-1.92,0,'#3a3028')])};})();
+/* sculpted tapered torso, waist sash, neck kerchief & shoulder pads */
+torso:merge([
+cyl(0.60,0.44,1.32,0,1.02,0,'#ffffff',0.72,1.08),
+cyl(0.46,0.52,0.42,0,0.28,0,'#ffffff',0.74,1.08),
+cyl(0.48,0.48,0.22,0,0.16,0,'#3b2a1b',0.76,1.12),
+sph(0.24,0.0,1.52,0.56,'#ffffff'),
+sph(0.24,0.0,1.52,-0.56,'#ffffff'),
+cyl(0.24,0.34,0.18,0,1.66,0,'#2e241b',0.9,1.1),
+box(0.22,0.26,0.12,0.38,1.52,0,'#9e2a22')]),
+/* sculpted head: neck, ears/chin, dark hair crop & tarred wide-brim sailor hat */
+head:merge([
+cyl(0.18,0.22,0.30,0,0.14,0,'#c89a74'),
+sph(0.44,0.04,0.58,0,'#c89a74'),
+{g:new THREE.SphereGeometry(0.46,10,7,0,TAU,0,Math.PI*0.60),m:place(-0.02,0.62,0,0),c:C('#2c1f16')},
+cyl(0.76,0.82,0.08,0,0.94,0,'#1e1b18'),
+cyl(0.40,0.48,0.34,0,1.12,0,'#23201c'),
+cyl(0.49,0.49,0.08,0,0.98,0,'#583d22')]),
+/* tapered sleeve with turned cuff & hand */
+arm:merge([
+cyl(0.18,0.14,1.22,0,-0.60,0,'#ffffff'),
+cyl(0.16,0.16,0.12,0,-1.18,0,'#d4cab8'),
+sph(0.16,0.02,-1.34,0,'#d0a078')]),
+/* tapered breeches & cuffed leather sea boot */
+leg:merge([
+cyl(0.24,0.18,1.12,0,-0.56,0,'#ffffff'),
+cyl(0.20,0.17,0.82,0,-1.48,0,'#261c14'),
+cyl(0.23,0.20,0.14,0,-1.12,0,'#34261c'),
+box(0.38,0.20,0.58,0.12,-1.90,0,'#1c140e')])};})();
 const crewMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.85,envMapIntensity:0.4});
 function crowd(g,n){const m=new THREE.InstancedMesh(g,crewMat,n);m.frustumCulled=false;m.castShadow=true;m.count=0;
 m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(n*3).fill(1),3);scene.add(m);return m;}
@@ -9936,7 +10105,7 @@ const boarded=typeof board!=='undefined'&&board&&board.e===s;
 if(V.crew&&V.crewTeam!==s.team)V.crew=null;
 const crew=V.crew||crewFor(V,s),D=deckInfo(V);
 V.body.updateWorldMatrix(true,false);const mw=V.body.matrixWorld;
-const k=1.85/(s.visScale||1);
+const k=1.02/(s.visScale||1);
 const close=V.closeFoe&&t-V.closeT<0.4&&!(s.sinking>0)?V.closeFoe:null;let fl=null;
 if(close){_inv.copy(mw).invert();_lv.set(close.pos.x,6,close.pos.y).applyMatrix4(_inv);fl=_lv.clone();}
 if(!close&&V.closeFoe){V.closeFoe=null;for(const c of crew)if(c.job==='musket'){c.job=null;c.st='idle';c.wait=Math.random()*2;}}
@@ -9962,7 +10131,7 @@ if(V.captain&&c.st==='helm')continue;
 if(s.isPlayer&&gameState===STATE.PLAYING&&typeof camView!=='undefined'&&camView!==0){
 if(camView===2&&c.st==='top')continue;
 const Mv=shipModel(V.styleI,V.masts),ca0=camView===1?Mv.camWheel:(camView===2?Mv.camNest:Mv.camBow);
-if(camView===1&&Mv.wheelPos&&c.x<Mv.wheelPos.x+8)continue;
+if(camView===1&&Mv.F&&c.x<Mv.F.xF(0.25)+2)continue;
 if(ca0&&Math.hypot(c.x-ca0.x,c.z-ca0.z)<(camView===1?12:6)&&Math.abs(c.y-ca0.y)<10)continue;}
 poseReset();
 /* abandon ship */
@@ -10062,13 +10231,31 @@ G3._crew=cTorso;G3._sw=swimmers;G3._CAM=CAM;G3._sv=shipViews;
    Iron barrels run out through every painted gunport, both decks on the big
    ships. A broadside ripples down the side from bow to stern: each gun spits
    flame and a gout of smoke outward, kicks back inboard, and is run out again. */
+/* detailed naval cannon: stepped cast-iron barrel with reinforce rings, trunnions,
+   cascabel button, muzzle astragal & recessed bore + oak stepped carriage & 4 truck wheels */
 const gunG=merge([
-{g:(()=>{const g=new THREE.CylinderGeometry(0.4,0.58,5.2,8);g.rotateX(Math.PI/2);g.translate(0,0,1.6);return g;})(),c:C('#2a2c30')},
-{g:(()=>{const g=new THREE.CylinderGeometry(0.62,0.62,0.4,8);g.rotateX(Math.PI/2);g.translate(0,0,4.05);return g;})(),c:C('#1a1c1f')},
-{g:(()=>{const g=new THREE.CylinderGeometry(0.66,0.66,0.5,8);g.rotateX(Math.PI/2);g.translate(0,0,-0.9);return g;})(),c:C('#1a1c1f')}]);
+{g:(()=>{const g=new THREE.CylinderGeometry(0.56,0.64,2.1,10);g.rotateX(Math.PI/2);g.translate(0,0.1,0.15);return g;})(),c:C('#2a2c31')},
+{g:(()=>{const g=new THREE.CylinderGeometry(0.42,0.54,2.4,10);g.rotateX(Math.PI/2);g.translate(0,0.1,2.35);return g;})(),c:C('#2d2f35')},
+{g:(()=>{const g=new THREE.CylinderGeometry(0.38,0.42,0.7,10);g.rotateX(Math.PI/2);g.translate(0,0.1,3.75);return g;})(),c:C('#2a2c31')},
+{g:(()=>{const g=new THREE.TorusGeometry(0.56,0.09,6,12);g.translate(0,0.1,4.05);return g;})(),c:C('#1a1c20')},
+{g:(()=>{const g=new THREE.TorusGeometry(0.60,0.07,5,12);g.translate(0,0.1,1.18);return g;})(),c:C('#1a1c20')},
+{g:(()=>{const g=new THREE.TorusGeometry(0.66,0.08,5,12);g.translate(0,0.1,-0.88);return g;})(),c:C('#1a1c20')},
+{g:(()=>{const g=new THREE.CylinderGeometry(0.18,0.18,1.55,7);g.rotateZ(Math.PI/2);g.translate(0,0.05,0.65);return g;})(),c:C('#1d1f23')},
+{g:(()=>{const g=new THREE.SphereGeometry(0.28,8,6);g.translate(0,0.1,-1.45);return g;})(),c:C('#1e2024')},
+{g:(()=>{const g=new THREE.CylinderGeometry(0.24,0.24,0.25,8);g.rotateX(Math.PI/2);g.translate(0,0.1,4.02);return g;})(),c:C('#08080a')}]);
+const gunCarG=merge([
+{g:(()=>{const g=new THREE.BoxGeometry(0.34,1.1,2.6);g.translate(-0.62,-0.55,-0.15);return g;})(),c:C('#5a3920')},
+{g:(()=>{const g=new THREE.BoxGeometry(0.34,1.1,2.6);g.translate(0.62,-0.55,-0.15);return g;})(),c:C('#5a3920')},
+{g:(()=>{const g=new THREE.BoxGeometry(1.5,0.34,2.8);g.translate(0,-0.92,-0.15);return g;})(),c:C('#462c18')},
+{g:(()=>{const g=new THREE.CylinderGeometry(0.32,0.32,0.24,9);g.rotateZ(Math.PI/2);g.translate(-0.88,-1.1,0.72);return g;})(),c:C('#362112')},
+{g:(()=>{const g=new THREE.CylinderGeometry(0.32,0.32,0.24,9);g.rotateZ(Math.PI/2);g.translate(0.88,-1.1,0.72);return g;})(),c:C('#362112')},
+{g:(()=>{const g=new THREE.CylinderGeometry(0.32,0.32,0.24,9);g.rotateZ(Math.PI/2);g.translate(-0.88,-1.1,-0.95);return g;})(),c:C('#362112')},
+{g:(()=>{const g=new THREE.CylinderGeometry(0.32,0.32,0.24,9);g.rotateZ(Math.PI/2);g.translate(0.88,-1.1,-0.95);return g;})(),c:C('#362112')}]);
 const GUN_MAX=1800;
-const cGun=new THREE.InstancedMesh(gunG,new THREE.MeshStandardMaterial({vertexColors:true,metalness:0.5,roughness:0.45,envMapIntensity:0.8}),GUN_MAX);
+const cGun=new THREE.InstancedMesh(gunG,new THREE.MeshStandardMaterial({vertexColors:true,metalness:0.68,roughness:0.42,envMapIntensity:0.9}),GUN_MAX);
+const cCarriage=new THREE.InstancedMesh(gunCarG,new THREE.MeshStandardMaterial({vertexColors:true,metalness:0.06,roughness:0.78,envMapIntensity:0.42}),GUN_MAX);
 cGun.frustumCulled=false;cGun.count=0;scene.add(cGun);
+cCarriage.frustumCulled=false;cCarriage.count=0;scene.add(cCarriage);
 const _gm=new THREE.Matrix4(),_gd=new THREE.Vector3();
 function portsOf(V){const key=(V.portN||4)+'|'+(V.tiers||1);if(V.gp&&V.gpKey===key)return V.gp;
 const F=shipModel(V.styleI,V.masts).F,out=[];
@@ -10086,14 +10273,14 @@ if(V.firedAt&&V.firedAt!==V.gunsFired){V.gunsFired=V.firedAt;const fsd=fireSides
 const mw=V.body.matrixWorld,prev=V.prevGunT||t;
 for(const p of portsOf(V))for(const sd of [1,-1]){if(n>=GUN_MAX)break;
 const ft=sd>0?V.fireR:V.fireL,e=ft!==undefined?t-(ft+p.dly):9,r=e<2?recoil(e):0;
-comp(_gm,p.x,p.y,sd*(p.w-1.2-r),0,sd>0?0:Math.PI,0,'YXZ',1);_gm.premultiply(mw);cGun.setMatrixAt(n++,_gm);
+comp(_gm,p.x,p.y,sd*(p.w-1.2-r),0,sd>0?0:Math.PI,0,'YXZ',1);_gm.premultiply(mw);cGun.setMatrixAt(n,_gm);cCarriage.setMatrixAt(n,_gm);n++;
 /* the moment this gun fires */
 if(ft!==undefined&&prev<ft+p.dly&&t>=ft+p.dly&&!(s.sinking>0)){
 _p.set(p.x,p.y,sd*(p.w+3.4)).applyMatrix4(mw);_gd.set(0,0,sd).transformDirection(mw);
 fx('fire',_p.x+_gd.x*1.5,_p.y,_p.z+_gd.z*1.5,_gd.x*0.9,0.04,_gd.z*0.9,9,3.4);
 for(let q=0;q<3;q++)fx('smoke',_p.x+_gd.x*(2+q*2),_p.y+0.5,_p.z+_gd.z*(2+q*2),_gd.x*(0.55-q*0.12)+(Math.random()-0.5)*0.08,0.05+Math.random()*0.04,_gd.z*(0.55-q*0.12)+(Math.random()-0.5)*0.08,120+q*20,2.4+q*0.4);}}
 V.prevGunT=t;}
-cGun.count=n;cGun.instanceMatrix.needsUpdate=true;}
+cGun.count=n;cCarriage.count=n;cGun.instanceMatrix.needsUpdate=true;cCarriage.instanceMatrix.needsUpdate=true;}
 /* --- THE GARRISON ---------------------------------------------------------------
    Soldiers walk the ramparts of every standing fort. Gunners stand to the
    battery and heave when it fires; when an enemy hull comes close under the
@@ -10155,9 +10342,14 @@ drawSailor(mw,c.x,c.y,c.z,c.yaw,1.85,c.shirt,c.trou,c.skin);}}}
 const FX=[];const FXMAX=900;
 function fx(type,x,y,z,vx,vy,vz,life,size){if(type==='fire'&&size>=3.3&&typeof flashLight==='function')flashLight(x,y,z);if(FX.length>=FXMAX)return;FX.push({type,x,y,z,vx,vy,vz,life,max:life,size});}
 G3.fx=fx;
+const flashTex=canvasTex(128,128,(g,w,h)=>{const cx=w/2,cy=h/2;g.fillStyle='#000000';g.fillRect(0,0,w,h);
+const gr=g.createRadialGradient(cx,cy,0,cx,cy,cx);
+gr.addColorStop(0,'#ffffff');gr.addColorStop(0.18,'#d0d0d0');
+gr.addColorStop(0.45,'#555555');gr.addColorStop(0.75,'#141414');gr.addColorStop(1,'#000000');
+g.fillStyle=gr;g.fillRect(0,0,w,h);});
 function pointsMat(additive){return new THREE.ShaderMaterial({transparent:true,depthWrite:false,
 blending:additive?THREE.AdditiveBlending:THREE.NormalBlending,
-uniforms:{uScale:{value:1},uTex:{value:softDot},uFogC:{value:C('#c8dce8')},uFogNear:{value:800},uFogFar:{value:3000},uAdd:{value:additive?1:0},uGain:{value:additive?2.4:1}},
+uniforms:{uScale:{value:1},uTex:{value:additive?flashTex:softDot},uFogC:{value:C('#c8dce8')},uFogNear:{value:800},uFogFar:{value:3000},uAdd:{value:additive?1:0},uGain:{value:additive?1.4:1}},
 vertexShader:`attribute float aSize;attribute vec4 aCol;varying vec4 vCol;varying float vDepth;uniform float uScale;
 void main(){vCol=aCol;vec4 mv=modelViewMatrix*vec4(position,1.0);vDepth=-mv.z;gl_Position=projectionMatrix*mv;gl_PointSize=aSize*uScale/max(1.0,-mv.z);}`,
 fragmentShader:`uniform sampler2D uTex;uniform vec3 uFogC;uniform float uFogNear;uniform float uFogFar;uniform float uAdd;uniform float uGain;varying vec4 vCol;varying float vDepth;
