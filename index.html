@@ -1490,6 +1490,36 @@ const _wp={x:0,y:0,vis:true};
    2.5D Canvas renderer. Persisted like the other interface options. */
 let viewMode3D=(lsGet('pv_viewmode')!=='25d');
 function use3DView(){return !!(window.G3&&G3.ok&&viewMode3D);}
+/* On-ship 3D camera views: 0 Overhead, 1 Wheel, 2 Crow's Nest, 3 Bow */
+const CAM_VIEWS=['OVERHEAD','WHEEL',"CROW'S NEST",'BOW'];
+let camView=0,lookYaw=0,lookPitch=0,lookYawT=0,lookPitchT=0,viewToast='',viewToastT=0;
+function cycleCamView(){
+if(!use3DView())return;
+camView=(camView+1)%CAM_VIEWS.length;
+lookYaw=lookYawT=0;
+lookPitch=lookPitchT=(camView===2?-0.22:(camView===1?-0.08:-0.05));
+viewToast=camView===0?'OVERHEAD VIEW':(CAM_VIEWS[camView]+' VIEW — Move mouse to look · Click to fire');
+viewToastT=performance.now()+2600;
+if(camView!==0){sailTarget=null;hoverKey=null;}
+try{if(Snd&&typeof Snd.click==='function')Snd.click();else if(Snd&&typeof Snd.coin==='function'&&Snd.ctx){}}catch(_){}}
+function fireOnShip(charge){
+if(!player||player.cooldown>0)return;
+if(Math.abs(lookYaw)<=0.35){player.fireBroadside(charge,input.ammo.value);firedOnce=true;return;}
+const wantPort=lookYaw>0;
+const rightDir=new Vec2(Math.cos(player.angle+Math.PI/2),Math.sin(player.angle+Math.PI/2));
+const sideDir=wantPort?rightDir.mul(-1):rightDir;
+let useAmmo=input.ammo.value;
+if(useAmmo===2){if(player.fireCharges>0)player.fireCharges--;else useAmmo=0;}
+let reloadMult=Math.pow(0.97,Save.upgLv('reload'))*ammoDef(useAmmo).reload;
+if(player.slowT>0)reloadMult*=ammoDef(1).slow.reload;
+player.cdMax=(120-charge*60)*reloadMult;player.cooldown=player.cdMax;
+firedOnce=true;
+/* gently aim at any enemy/fort closely aligned with the chosen side */
+let aim=null,bestD=540*540;
+for(const f of foesOf(player.team)){if(!f||f.health<=0||(f.sinking&&f.sinking>0))continue;
+const dx=f.pos.x-player.pos.x,dy=f.pos.y-player.pos.y,d2=dx*dx+dy*dy;
+if(d2<bestD&&(dx*sideDir.x+dy*sideDir.y)>Math.sqrt(d2)*0.45){bestD=d2;aim=f.pos.add(f.vel.mul(Math.sqrt(d2)/Math.max(1,5+charge*8)));}}
+player.fireVolley(sideDir,charge,useAmmo,aim);}
 function wproj(wx,wy,h){
 if(use3DView())return G3.project(wx,wy,h||0,_wp);
 _wp.x=pX(wx);_wp.y=pY(wy,h);_wp.vis=true;return _wp;}
@@ -1902,6 +1932,7 @@ toggles:{x:railX,y:railY,r:U*1.2}};
 /* pause would collide with the minimap at that y; lift it clear */
 HUD.pause.y=GAP*1.2+R_UTIL;
 HUD.pause.x=railX-MAP-GAP-R_UTIL;
+HUD.view={x:HUD.pause.x-HUD.pause.r*2-GAP*0.85,y:HUD.pause.y,r:R_UTIL};
 /* OARS and AUTO-AIM are real entries now. They were drawn on the rail
    from local variables while the layout table held only an anonymous
    'toggles' anchor that the tap test explicitly skipped -- so both
@@ -1943,7 +1974,7 @@ ammoDial.x=HUD.ammo.x;ammoDial.y=HUD.ammo.y;ammoDial.r=HUD.ammo.r+hs(10);
 HUD_U=U;}
 /* Tappable controls; instruments are excluded because they are not
    buttons and must not steal a press. */
-const HUD_BUTTONS=['fire','ammo','grape','brace','pause','aim','oars'];
+const HUD_BUTTONS=['fire','ammo','grape','brace','pause','view','aim','oars'];
 function hudFits(){
 const keys=HUD_BUTTONS.concat(['compass','minimap']);
 for(const k of keys){const b=HUD[k];if(!b)continue;
@@ -2877,6 +2908,7 @@ if(pr(P_.brace))activateBrace();
 if(pr(P_.grape))activateGrapeshot();
 if(pr(P_.board))startBoarding();
 if(pr(P_.help))showHelp=!showHelp;
+if(pr(P_.view))cycleCamView();
 if(pr(P_.pause))showPause();
 }else{
 usingPointer=false;lastInputPad=true;
@@ -2903,10 +2935,10 @@ for(let i=0;i<gp.buttons.length&&i<20;i++)gpPrev[i]=gp.buttons[i]?gp.buttons[i].
 /* CONTROL MAPPING. Every keyboard key and gamepad button the battle uses is
    looked up here, so the player can reassign any of them from Settings >
    Controls. Arrow keys always sail as well. Saved with the other settings. */
-const BIND_DEF={key:{up:'w',down:'s',left:'a',right:'d',fire:' ',ammo:'c',grape:'g',brace:'f',oars:'q',aim:'e',board:'b',help:'h',pause:'Escape'},
-pad:{fire:0,ammo:1,oars:2,aim:3,brace:4,grape:5,board:12,help:8,pause:9}};
+const BIND_DEF={key:{up:'w',down:'s',left:'a',right:'d',fire:' ',ammo:'c',grape:'g',brace:'f',oars:'q',aim:'e',board:'b',view:'v',help:'h',pause:'Escape'},
+pad:{fire:0,ammo:1,oars:2,aim:3,brace:4,grape:5,board:12,view:13,help:8,pause:9}};
 const BIND_NAMES=[['up','Sail ahead'],['down','Back sails'],['left','Helm to port'],['right','Helm to starboard'],['fire','Fire broadside'],['ammo','Change ammo'],
-['grape','Grapeshot'],['brace','Brace'],['oars','Oars'],['aim','Auto-aim'],['board','Board'],['help','Help'],['pause','Pause']];
+['grape','Grapeshot'],['brace','Brace'],['oars','Oars'],['aim','Auto-aim'],['board','Board'],['view','Camera view'],['help','Help'],['pause','Pause']];
 const PAD_NAMES=['A','B','X','Y','LB','RB','LT','RT','Back','Start','L-stick','R-stick','D-pad ▲','D-pad ▼','D-pad ◀','D-pad ▶','Home'];
 let BINDS=JSON.parse(JSON.stringify(BIND_DEF));
 try{const sv=JSON.parse(lsGet('pv_binds')||'null');if(sv){Object.assign(BINDS.key,sv.key||{});Object.assign(BINDS.pad,sv.pad||{});}}catch(_){}
@@ -2944,6 +2976,7 @@ if(keyIs('ammo',k))cycleAmmo(1);
 else if(keyIs('aim',k))input.auto.enabled=!input.auto.enabled;
 else if(keyIs('oars',k))toggleOars();
 else if(keyIs('board',k))startBoarding();
+else if(keyIs('view',k))cycleCamView();
 else if(keyIs('brace',k))activateBrace();
 else if(keyIs('grape',k))activateGrapeshot();
 else if(keyIs('help',k))showHelp=!showHelp;
@@ -2968,14 +3001,27 @@ canvas.addEventListener('mousedown',e=>{
 setTouchActive(false);
 if(gameState!==STATE.PLAYING||showHelp){mouseDown={x:e.clientX,y:e.clientY};return;}
 const hit=hudHit(e.clientX,e.clientY);
+if(isHelmBtn(e.button)&&hit==='pause'){showPause();return;}
+if(isHelmBtn(e.button)&&hit==='view'&&use3DView()){cycleCamView();return;}
+if(camView!==0&&use3DView()&&!hit&&(isFireBtn(e.button)||isHelmBtn(e.button))){
+e.preventDefault();
+if(!input.fire.active){input.fire.active=true;input.fire.pressTime=performance.now();}
+mouseDown={x:e.clientX,y:e.clientY,btn:e.button,viewFire:true};
+return;}
 if(isFireBtn(e.button)&&!hit){
 /* fire button: charge up exactly like SPACE */
 e.preventDefault();
 if(!input.fire.active){input.fire.active=true;input.fire.pressTime=performance.now();}
 return;}
-if(isHelmBtn(e.button)&&hit==='pause'){showPause();return;}
 mouseDown={x:e.clientX,y:e.clientY,btn:e.button};});
 canvas.addEventListener('mouseup',e=>{
+if(camView!==0&&use3DView()&&gameState===STATE.PLAYING&&!showHelp&&input.fire.active&&(mouseDown&&mouseDown.viewFire||isFireBtn(e.button))){
+e.preventDefault();
+const charge=clamp(0.4+(performance.now()-input.fire.pressTime)/600,0.4,1.0);
+input.fire.active=false;
+mouseDown=null;
+fireOnShip(charge);
+return;}
 if(isFireBtn(e.button)&&gameState===STATE.PLAYING&&!showHelp){
 e.preventDefault();
 if(input.fire.active){
@@ -3001,6 +3047,7 @@ if(Math.hypot(dx,dy)<8){
 const hit=hudHit(e.clientX,e.clientY);
 if(!hit&&boardChipHit(e.clientX,e.clientY)){startBoarding();}
 else if(hit==='pause'){showPause();}
+else if(hit==='view'){cycleCamView();}
 else if(hit==='ammo'){cycleAmmo(1);}
 else if(hit==='fire'){if(player&&player.cooldown<=0)player.fireBroadside(0.7,input.ammo.value);}
 else if(hit==='brace'){activateBrace();}
@@ -3009,13 +3056,17 @@ else if(hit==='oars'){toggleOars();}
 else if(hit==='aim'){input.auto.enabled=!input.auto.enabled;}
 /* Click-to-course is pointless while the ship already follows the
    cursor, so it is suppressed rather than fighting the helm. */
-else if(!cursorHelm){const _w=wunproj(e.clientX,e.clientY);sailTarget=new Vec2(_w.x,_w.y);}}}
+else if(!cursorHelm&&camView===0){const _w=wunproj(e.clientX,e.clientY);sailTarget=new Vec2(_w.x,_w.y);}}}
 mouseDown=null;});
 /* Hover feedback: without it nothing signals the HUD is clickable. */
 canvas.addEventListener('mousemove',e=>{
 setTouchActive(false);
 mousePos.x=e.clientX;mousePos.y=e.clientY;mousePos.valid=true;
 if(gameState!==STATE.PLAYING){hoverKey=null;canvas.style.cursor='default';return;}
+if(camView!==0&&use3DView()&&!showHelp){
+const nx=(e.clientX/Math.max(1,W))*2-1,ny=(e.clientY/Math.max(1,H))*2-1;
+lookYawT=-nx*2.55;
+lookPitchT=clamp(-ny*0.58-(camView===2?0.22:(camView===1?0.08:0.05)),-0.62,0.62);}
 hoverKey=hudHit(e.clientX,e.clientY);
 canvas.style.cursor=hoverKey?'pointer':'crosshair';});
 canvas.addEventListener('mouseleave',()=>{hoverKey=null;input.fire.active=false;mousePos.valid=false;});
@@ -3049,6 +3100,7 @@ for(const t of e.changedTouches){const x=t.clientX,y=t.clientY;
 if(boardChipHit(x,y)){startBoarding();continue;}
 const z=touchZone(x,y);
 if(z==='pause'){showPause();return;}
+if(z==='view'){cycleCamView();continue;}
 if(z==='fire'&&touch.fireId===-1){touch.fireId=t.identifier;input.fire.active=true;input.fire.pressTime=performance.now();}
 else if(z==='ammo')cycleAmmo(1);
 else if(z==='brace')activateBrace();
@@ -6241,6 +6293,57 @@ const bw=B.r*0.17,bh=B.r*0.62,gap=B.r*0.20;
 ctx.fillRect(B.x-gap/2-bw,B.y-bh/2,bw,bh);
 ctx.fillRect(B.x+gap/2,B.y-bh/2,bw,bh);
 ctx.restore();}
+/* Parsec-style eye icon button to cycle 3D camera views */
+function drawViewButton(){
+if(!use3DView())return;
+const B=HUD.view;if(!B)return;
+hudChip(B.x,B.y,B.r,{active:camView!==0,hover:hoverKey==='view',fill:camView!==0?'#2e9e8f':'#c9973f'});
+const r=B.r,ey=B.y-r*0.10,ew=r*0.56,eh=r*0.36;
+ctx.save();
+ctx.strokeStyle='#f3e6c4';ctx.lineWidth=Math.max(1.5,r*0.09);ctx.lineCap='round';ctx.lineJoin='round';
+ctx.beginPath();ctx.moveTo(B.x-ew,ey);ctx.quadraticCurveTo(B.x,ey-eh*1.45,B.x+ew,ey);
+ctx.quadraticCurveTo(B.x,ey+eh*1.45,B.x-ew,ey);ctx.closePath();ctx.stroke();
+ctx.beginPath();ctx.arc(B.x,ey,r*0.20,0,Math.PI*2);ctx.stroke();
+ctx.fillStyle='#f3e6c4';ctx.beginPath();ctx.arc(B.x,ey,r*0.09,0,Math.PI*2);ctx.fill();
+ctx.fillStyle='#1f160e';ctx.beginPath();ctx.arc(B.x-r*0.04,ey-r*0.04,r*0.03,0,Math.PI*2);ctx.fill();
+ctx.fillStyle='rgba(243,230,196,0.92)';ctx.font='800 '+Math.round(r*0.36)+'px '+FONT_UI;
+ctx.textAlign='center';ctx.textBaseline='middle';
+ctx.fillText(keyLabel(BINDS.key.view),B.x,B.y+r*0.54);
+ctx.restore();}
+function drawOnShipOverlay(time){
+if(!use3DView())return;
+const now=performance.now();
+if(camView!==0){
+/* Subtle brass nautical reticle at screen center */
+const cx=W*0.5,cy=H*0.5,rr=hs(18);
+ctx.save();
+ctx.strokeStyle='rgba(232,196,112,0.72)';ctx.lineWidth=hs(1.5);
+for(const a0 of [0.28,Math.PI*0.5+0.28,Math.PI+0.28,Math.PI*1.5+0.28]){
+ctx.beginPath();ctx.arc(cx,cy,rr,a0,a0+Math.PI*0.5-0.56);ctx.stroke();}
+ctx.fillStyle='rgba(248,232,188,0.88)';ctx.beginPath();ctx.arc(cx,cy,hs(2.2),0,Math.PI*2);ctx.fill();
+if(input.fire.active&&player&&player.cooldown<=0){
+const ch=clamp((now-input.fire.pressTime)/600,0,1);
+ctx.strokeStyle='#ffd54f';ctx.lineWidth=hs(3);ctx.lineCap='round';
+ctx.beginPath();ctx.arc(cx,cy,rr+hs(6),-Math.PI/2,-Math.PI/2+ch*Math.PI*2);ctx.stroke();}
+/* Compact bearing hint for port/starboard broadside */
+const lbl=lookYaw>0.35?'PORT BROADSIDE':(lookYaw<-0.35?'STARBOARD BROADSIDE':CAM_VIEWS[camView]);
+const pw=hs(168),ph=hs(24),px=cx-pw/2,py=H-hs(36);
+ctx.fillStyle='rgba(22,15,9,0.74)';ctx.strokeStyle='rgba(212,160,23,0.68)';ctx.lineWidth=hs(1.2);
+ctx.beginPath();if(ctx.roundRect)ctx.roundRect(px,py,pw,ph,hs(6));else ctx.rect(px,py,pw,ph);ctx.fill();ctx.stroke();
+ctx.fillStyle='#f3e6c4';ctx.font='700 '+hs(11)+'px '+FONT_UI;ctx.textAlign='center';ctx.textBaseline='middle';
+ctx.fillText(lbl,cx,py+ph/2+0.5);
+ctx.restore();}
+if(viewToast&&now<viewToastT){
+const fade=clamp((viewToastT-now)/450,0,1);
+ctx.save();ctx.globalAlpha=fade;
+const ty=hs(76);
+ctx.font='700 '+hs(12)+'px '+FONT_UI;
+const tw=Math.min(W-hs(40),ctx.measureText(viewToast).width+hs(28)),th=hs(26);
+ctx.fillStyle='rgba(22,15,9,0.82)';ctx.strokeStyle='rgba(212,160,23,0.75)';ctx.lineWidth=hs(1.2);
+ctx.beginPath();if(ctx.roundRect)ctx.roundRect(W/2-tw/2,ty-th/2,tw,th,hs(6));else ctx.rect(W/2-tw/2,ty-th/2,tw,th);ctx.fill();ctx.stroke();
+ctx.fillStyle='#f3e6c4';ctx.textAlign='center';ctx.textBaseline='middle';
+ctx.fillText(viewToast,W/2,ty+0.5);
+ctx.restore();}}
 function drawHUD(time){if(!player)return;
 /* --- TOP LEFT: only what matters mid-combat. Gold, kills and hull,
    as circular badges matching the rest of the panel. The captain name,
@@ -6388,6 +6491,8 @@ ctx.beginPath();ctx.arc(ax,ay,rr0,0,Math.PI*2);ctx.stroke();}
 drawRoundAbility(HUD.brace,'BRACE','F',braceCooldown/braceStats().cooldown,'#4a7ab0',isBracing);
 drawRoundAbility(HUD.grape,'GRAPE','G',grapeshotCooldown/Math.max(300,900-Save.upgLv('grape')*30),'#b04a3a',false);
 drawPauseButton();
+drawViewButton();
+drawOnShipOverlay(time);
 if(gpConnected){ctx.fillStyle='#6ee7a0';ctx.font='800 '+hs(14)+'px '+FONT_UI;ctx.textAlign='right';ctx.fillText('🎮',W-hs(16),H-hs(16));ctx.textAlign='left';}}
 /* MISSION BANNER. This replaces three separate strips stacked down the
    middle of the screen -- the clock, the objective and the tutorial
@@ -8004,7 +8109,7 @@ const SKIES={
 const pmrem=new THREE.PMREMGenerator(renderer);
 const skyScene=new THREE.Scene();
 const skyUni={uTop:{value:C('#5aa6d8')},uHor:{value:C('#d6eef6')},uSun:{value:new THREE.Vector3(0,1,0)},uSunC:{value:C('#fff4d8')},uCloud:{value:0.55},uTime:{value:0}};
-skyScene.add(new THREE.Mesh(new THREE.SphereGeometry(100,32,16),new THREE.ShaderMaterial({side:THREE.BackSide,uniforms:skyUni,
+const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,uniforms:skyUni,
 vertexShader:'varying vec3 vD;void main(){vD=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
 fragmentShader:`uniform vec3 uTop;uniform vec3 uHor;uniform vec3 uSun;uniform vec3 uSunC;uniform float uCloud;uniform float uTime;varying vec3 vD;
 float h21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -8022,7 +8127,11 @@ c=mix(c,shade,cov*uCloud*0.82);}
 float s=max(dot(d,normalize(uSun)),0.0);
 c+=uSunC*(pow(s,2200.0)*2.2+pow(s,180.0)*0.12);
 if(y<0.0)c=mix(c,uHor*0.34,smoothstep(0.0,-0.38,y));
-gl_FragColor=vec4(c,1.0);}`})));
+gl_FragColor=vec4(c,1.0);}`});
+skyScene.add(new THREE.Mesh(new THREE.SphereGeometry(100,32,16),skyMat));
+const skyDomeMat=skyMat.clone();skyDomeMat.uniforms=skyUni;skyDomeMat.depthWrite=false;skyDomeMat.fog=false;
+const skyDome=new THREE.Mesh(new THREE.SphereGeometry(6500,32,16),skyDomeMat);
+skyDome.frustumCulled=false;skyDome.renderOrder=-2;skyDome.visible=false;scene.add(skyDome);
 let envTex=null,skyKey='';
 const GLOWS=[];   /* lamp and beacon glows queued each frame, drawn with the particles */
 function rebuildSky(B,storm,S,T){
@@ -8218,11 +8327,13 @@ seaU.uReflect.value=reflRT.texture;
 const _seaRes=new THREE.Vector2();
 {const c=renderer.getClearColor(new THREE.Color()),a=renderer.getClearAlpha();renderer.setRenderTarget(reflRT);renderer.setClearColor(0x000000,0);renderer.clear();renderer.setRenderTarget(null);renderer.setClearColor(c,a);}
 function syncSea(t){
-const need=camD*5.2;
+const onShip=(typeof camView!=='undefined'&&camView!==0&&gameState===STATE.PLAYING&&player);
+const need=onShip?Math.max(6800,camD*5.2):camD*5.2;
 if(need>seaSize*1.05||need<seaSize*0.6){seaSize=Math.ceil(need/400)*400;sea.geometry.dispose();sea.geometry=seaGeom(seaSize);}
 const step=seaSize/SEA.seg;
-/* centred ahead of the ship, where the camera sees most water */
-sea.position.set(Math.round(camTX/step)*step,0,Math.round((camTZ-camD*0.9)/step)*step);
+/* centred ahead of the ship in overhead view, or round the ship in on-ship views */
+const sx=onShip?player.pos.x:camTX,sz=onShip?player.pos.y:(camTZ-camD*0.9);
+sea.position.set(Math.round(sx/step)*step,0,Math.round(sz/step)*step);
 seaU.uTime.value=t;seaU.uAmp.value=waveAmp();seaU.uStorm.value=(weather&&weather.storm)?1:0;
 renderer.getDrawingBufferSize(_seaRes);seaU.uScreenRes.value.copy(_seaRes);
 /* Keep reflections strong in calm weather and leave more of the surface's
@@ -9249,11 +9360,16 @@ const hasBowsprit=kind!=='batten';
 const trimParts=[],trimC=C(st.trim||'#241305'),ironC=C('#23252a'),brassC=C('#c89c3c'),woodC=C('#5a3d24'),ropeC=C('#b89f72');
 if(hasBowsprit){
 spars.push(rod(V3v(bowX-6,bowY-1,0),tip,1.1,0.55,6));
+/* iron gammoning bands binding bowsprit heel + twin timber knighthead posts */
+for(const gt of [0.06,0.14])trimParts.push({g:new THREE.TorusGeometry(1.18,0.14,5,10),m:place(bowX-3.5+gt*18,bowY-0.5+gt*6.5,0,0,1,1,1,0,Math.PI*0.35),c:ironC});
+for(const sd of [-1,1])trimParts.push({g:new THREE.BoxGeometry(0.9,2.8,0.9),m:place(bowX-2.8,bowY+0.6,sd*1.9,0),c:woodC});
 /* spritsail yard & dolphin striker */
 spars.push(rod(V3v(bowX+9,bowY+2.5,-7),V3v(bowX+9,bowY+2.5,7),0.4,0.4,4));
 spars.push(rod(V3v(bowX+8,bowY+2.2,0),V3v(bowX+7,bowY-3.2,0),0.32,0.22,4));
-/* curved bow headrails */
-for(const sd of [-1,1])trimParts.push({g:rod(V3v(bowX-7,bowY-1,sd*3.2),V3v(bowX+6,bowY+2,sd*0.7),0.38,0.26,4),c:trimC});}
+/* curved bow headrails + gilded trailboard accents */
+for(const sd of [-1,1]){
+trimParts.push({g:rod(V3v(bowX-7,bowY-1,sd*3.2),V3v(bowX+6,bowY+2,sd*0.7),0.38,0.26,4),c:trimC});
+trimParts.push({g:rod(V3v(bowX-6,bowY-2.1,sd*2.8),V3v(bowX+4,bowY+0.6,sd*0.9),0.22,0.16,4),c:brassC});}}
 /* 3D gunwale cap-rails & main wales along port and starboard */
 for(const sd of [-1,1]){const segs=10;for(let k=0;k<segs;k++){const t0=0.03+0.93*(k/segs),t1=0.03+0.93*((k+1)/segs);
 const x0=F.xF(t0),x1=F.xF(t1),w0=F.bF(t0)*F.fV(0.96)*sd,w1=F.bF(t1)*F.fV(0.96)*sd;
@@ -9261,11 +9377,13 @@ trimParts.push({g:rod(V3v(x0,F.sF(t0)-0.1,w0),V3v(x1,F.sF(t1)-0.1,w1),0.48,0.48,
 const mw0=F.bF(t0)*F.fV(0.55)*sd,mw1=F.bF(t1)*F.fV(0.55)*sd;
 const mh0=F.kF(t0)+(F.sF(t0)-F.kF(t0))*0.52,mh1=F.kF(t1)+(F.sF(t1)-F.kF(t1))*0.52;
 trimParts.push({g:rod(V3v(x0,mh0,mw0),V3v(x1,mh1,mw1),0.45,0.45,4),c:ironC});}}
-/* bow catheads & fluked anchors */
+/* bow catheads & fluked anchors with timber stock */
 for(const sd of [-1,1]){const at=0.86,ax=F.xF(at),ay=F.sF(at),az=F.bF(at)*F.fV(0.92)*sd;
 trimParts.push({g:rod(V3v(ax,ay-0.4,az*0.85),V3v(ax+1,ay-0.2,az*1.16),0.45,0.4,4),c:woodC});
 trimParts.push({g:rod(V3v(ax+1,ay-0.3,az*1.14),V3v(ax+1,ay-4.5,az*1.14),0.28,0.28,4),c:ironC});
-trimParts.push({g:new THREE.BoxGeometry(2.6,0.45,0.45),m:place(ax+1,ay-4.5,az*1.14,0),c:ironC});}
+trimParts.push({g:new THREE.BoxGeometry(2.6,0.45,0.45),m:place(ax+1,ay-4.5,az*1.14,0),c:ironC});
+trimParts.push({g:new THREE.BoxGeometry(0.42,0.42,2.2),m:place(ax+1,ay-1.1,az*1.14,0),c:woodC});
+for(const fl of [-1,1])trimParts.push({g:new THREE.ConeGeometry(0.45,1.0,4),m:place(ax+1+fl*1.2,ay-4.2,az*1.14,0,1,1,1,0,-fl*0.45),c:ironC});}
 /* stern taffrail, quarter gallery trim & lantern cage */
 {const sx=F.xF(0),sy=F.sF(0)+(masts>=2?3.2:0),sw=F.bF(0)*F.fV(0.92);
 trimParts.push({g:new THREE.BoxGeometry(1.1,0.9,sw*1.95),m:place(sx-0.2,sy+0.3,0,0),c:brassC});
@@ -9273,12 +9391,29 @@ for(const sd of [-1,1])trimParts.push({g:new THREE.BoxGeometry(3.2,2.6,1.2),m:pl
 trimParts.push({g:rod(V3v(sx-0.4,sy+0.5,0),V3v(sx-2.1,sy+3.6,0),0.28,0.24,4),c:ironC});
 trimParts.push({g:new THREE.CylinderGeometry(1.45,1.15,0.55,6),m:place(sx-2,sy+5.3,0,0),c:brassC});
 trimParts.push({g:new THREE.CylinderGeometry(1.1,0.9,0.4,6),m:place(sx-2,sy+2.6,0,0),c:brassC});}
-/* deck furniture: ship's wheel & binnacle ahead of helmsman, cargo hatch grating, capstan */
-{const hx=F.xF(0.05)+4.4,hy=deckY(hx)+(masts>=2?3.2:0);
-trimParts.push({g:new THREE.BoxGeometry(1.4,2.0,1.6),m:place(hx+1.1,hy+1.0,0,0),c:woodC});
-trimParts.push({g:new THREE.TorusGeometry(1.5,0.18,5,10),m:place(hx,hy+2.5,0,Math.PI/2),c:woodC});
-trimParts.push({g:new THREE.CylinderGeometry(0.26,0.26,0.6,6),m:place(hx,hy+2.5,0,0,1,1,1,0,Math.PI/2),c:brassC});
-for(let sp=0;sp<4;sp++)trimParts.push({g:new THREE.BoxGeometry(0.16,3.4,0.16),m:place(hx,hy+2.5,0,0,1,1,1,sp*Math.PI/4,0),c:woodC});}
+/* deck furniture: spinning ship's wheel (separate mesh), brass binnacle with compass dial,
+   quarterdeck balustrade & steps, cargo hatch grating, capstan */
+const hx=F.xF(0.05)+4.4,hy=deckY(hx)+(masts>=2?3.2:0);
+const wheelParts=[
+{g:new THREE.TorusGeometry(1.52,0.18,6,14),m:place(0,0,0,Math.PI/2),c:woodC},
+{g:new THREE.TorusGeometry(1.52,0.06,4,14),m:place(0.14,0,0,Math.PI/2),c:brassC},
+{g:new THREE.CylinderGeometry(0.32,0.32,0.68,8),m:place(0,0,0,0,1,1,1,0,Math.PI/2),c:brassC}];
+for(let sp=0;sp<8;sp++){const a=sp*Math.PI/4;
+wheelParts.push({g:new THREE.CylinderGeometry(0.08,0.11,1.95,5),m:place(0,Math.cos(a)*0.96,Math.sin(a)*0.96,0,1,1,1,a,0),c:woodC});
+wheelParts.push({g:new THREE.SphereGeometry(0.13,5,4),m:place(0,Math.cos(a)*1.96,Math.sin(a)*1.96,0),c:brassC});}
+const wheelGeo=merge(wheelParts),wheelPos=V3v(hx,hy+2.5,0);
+/* wheel pedestal + brass-hooded binnacle with readable parchment compass card */
+trimParts.push({g:new THREE.BoxGeometry(0.75,1.8,0.75),m:place(hx+0.15,hy+0.9,0,0),c:woodC});
+trimParts.push({g:new THREE.BoxGeometry(1.3,1.85,1.45),m:place(hx+1.55,hy+0.92,0,0),c:woodC});
+trimParts.push({g:new THREE.CylinderGeometry(0.55,0.65,0.65,8),m:place(hx+1.55,hy+2.15,0,0),c:brassC});
+trimParts.push({g:new THREE.CircleGeometry(0.42,10),m:place(hx+1.1,hy+2.18,0,0,1,1,1,0,-Math.PI/2),c:C('#efe3c4')});
+if(masts>=2){/* quarterdeck balustrade & break steps */
+const qx=F.xF(0.24),qy=deckY(qx)+3.2,qw=F.bF(0.24)*F.fV(0.92)*0.9;
+trimParts.push({g:new THREE.BoxGeometry(0.32,0.22,qw*0.76),m:place(qx,qy+1.65,-qw*0.62,0),c:brassC});
+trimParts.push({g:new THREE.BoxGeometry(0.32,0.22,qw*0.76),m:place(qx,qy+1.65,qw*0.62,0),c:brassC});
+for(const sd of [-1,1])for(let k=0;k<4;k++){const rz=sd*(qw*0.26+k*qw*0.23);
+trimParts.push({g:new THREE.CylinderGeometry(0.11,0.14,1.65,5),m:place(qx,qy+0.82,rz,0),c:woodC});}
+for(const stp of [0,1])trimParts.push({g:new THREE.BoxGeometry(1.0,0.45,3.2),m:place(qx+0.6+stp*0.8,qy-0.8-stp*1.1,0,0),c:woodC});}
 {const cx=masts>=2?(MX[0]+MX[MX.length-1])/2:-7,cy=deckY(cx);
 trimParts.push({g:new THREE.BoxGeometry(8.5,0.55,6.2),m:place(cx,cy+0.25,0,0),c:woodC});
 trimParts.push({g:new THREE.BoxGeometry(7.2,0.62,4.9),m:place(cx,cy+0.27,0,0),c:C('#1a120a')});}
@@ -9331,7 +9466,13 @@ PM.spars.push({isTop:true,g:new THREE.BoxGeometry(5.8,0.45,6.4),y:ty,x:tx});
 PM.spars.push({isTop:true,g:new THREE.BoxGeometry(0.45,0.75,6.6),y:ty+0.45,x:tx-2.8});
 PM.spars.push({isTop:true,g:new THREE.BoxGeometry(0.45,0.75,6.6),y:ty+0.45,x:tx+2.8});
 PM.spars.push({isTop:true,g:new THREE.BoxGeometry(6.0,0.75,0.45),y:ty+0.45,x:tx,z:-3.1});
-PM.spars.push({isTop:true,g:new THREE.BoxGeometry(6.0,0.75,0.45),y:ty+0.45,x:tx,z:3.1});}
+PM.spars.push({isTop:true,g:new THREE.BoxGeometry(6.0,0.75,0.45),y:ty+0.45,x:tx,z:3.1});
+/* crow's nest corner stanchions, raised rail, mast iron cap & signal rope */
+for(const sx of [-2.8,2.8])for(const sz of [-3.1,3.1])trimParts.push({g:new THREE.BoxGeometry(0.22,1.6,0.22),m:place(tx+sx,ty+0.95,sz,0),c:woodC});
+trimParts.push({g:new THREE.TorusGeometry(1.05,0.18,5,8),m:place(tx,ty+0.95,0,0,1,1,1,Math.PI/2,0),c:ironC});
+trimParts.push({g:new THREE.TorusGeometry(0.7,0.16,4,8),m:place(tx+1.7,ty+0.36,1.8,0,1,1,1,Math.PI/2,0),c:ropeC});}
+else{const ty=y0+H*0.56,tx=mx-Math.sin(rake)*H*0.56;
+trimParts.push({g:new THREE.BoxGeometry(0.45,0.35,4.2),m:place(tx,ty,0,0),c:woodC});}
 const wScale=(masts===1?0.95:(i===fore&&masts>1?0.93:(isAft&&masts===3?0.78:1)));
 if(kind==='batten'){
 const L=30*wScale,x0=mx-L*0.72,x1=mx+L*0.28,yb=y0+H*0.18,yt=y0+H*0.86;
@@ -9372,9 +9513,15 @@ const sparGeos=topFix(spars);
 const mastParts=per.map((pp,i)=>({x:MX[i],y0:deckY(MX[i]),spars:mergePlain(topFix(pp.spars)),sq:mergePlain(pp.sq),fa:mergePlain(pp.fa),
 rig:(()=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pp.rig,3));return g;})()}));
 const mainI=MX.length>1?MX.length-2:0;
-M={F,shrouds,mastParts,mainI,hull,deck:mergePlain(decks),castle:mergePlain(castles),spars:mergePlain(sparGeos),trim:merge(trimParts),
+const mRake=(kind==='lateen'||(kind==='mixed'&&(mainI===aft&&masts>1||masts===1)))?(st.rake||0.28)*0.5:0;
+const mFrac=(kind!=='lateen'&&kind!=='batten')?0.5:0.56;
+const crowNest=V3v(MX[mainI]-Math.sin(mRake)*MH[mainI]*mFrac,deckY(MX[mainI])+MH[mainI]*mFrac+0.4,0);
+M={F,shrouds,mastParts,mainI,hull,deck:mergePlain(decks),castle:mergePlain(castles),spars:mergePlain(sparGeos),trim:merge(trimParts),wheelGeo,wheelPos,
 mainTop:V3v(MX[mainI],deckY(MX[mainI])+MH[mainI],0),
-crowNest:V3v(MX[mainI],deckY(MX[mainI])+MH[mainI]*0.5+0.4,0),
+crowNest,
+camWheel:V3v(hx-3.6,hy+4.35,3.2),
+camNest:V3v(MX[mainI]+1.8,deckY(MX[mainI])+MH[mainI]*0.90+3.2,0),
+camBow:V3v(bowX-1.2,bowY+3.6,2.1),
 stern:V3v(F.xF(0)-1,F.sF(0)+(masts>=2?3.2:0),0),bow:V3v(bowX,bowY,0)};
 modelCache.set(key,M);return M;}
 const flagGeo=new THREE.PlaneGeometry(13,8,4,1);flagGeo.translate(6.5,0,0);
@@ -9422,6 +9569,8 @@ const flagMat=new THREE.MeshStandardMaterial({map:flagTex,bumpMap:flagBumpTex,bu
 sailMat.onBeforeCompile=sailHoleShader(dmgU);
 const add=(g,m,cast)=>{if(!g)return null;const o=new THREE.Mesh(g,m);o.castShadow=!!cast;o.receiveShadow=true;body.add(o);return o;};
 add(M.hull,hullMat,true);add(M.deck,deckMat,false);add(M.castle,hullMat,true);add(M.spars,sparMat,true);add(M.trim,trimMat,true);
+const wheel=M.wheelGeo?new THREE.Mesh(M.wheelGeo,trimMat):null;
+if(wheel){wheel.position.copy(M.wheelPos);wheel.castShadow=true;wheel.receiveShadow=true;body.add(wheel);}
 /* masts: each on its own pivot at the deck, sails on a pivot at the mast so
    they fill and swing about the mast itself */
 const mastG=M.mastParts.map((mp,i)=>{const g=new THREE.Group();g.position.set(mp.x,mp.y0,0);body.add(g);
@@ -9439,7 +9588,7 @@ const pen=new THREE.Mesh(pennantGeo,flagMat);{const mg=mastG[M.mainI];pen.positi
 const fig=new THREE.Mesh(figGeo,new THREE.MeshStandardMaterial({color:'#c8a038',metalness:0.6,roughness:0.4}));fig.position.set(M.bow.x-1,M.bow.y-3,0);fig.visible=false;body.add(fig);
 const lamp=new THREE.Mesh(lampGeo,new THREE.MeshBasicMaterial({color:new THREE.Color('#ffc46b').multiplyScalar(3.2)}));lamp.position.set(M.stern.x-1,M.stern.y+4,0);lamp.visible=false;body.add(lamp);
 scene.add(grp);
-return{grp,body,hullMat,sailMat,flagMat,mastG,dmgU,flag,pen,fig,lamp,styleI,masts,lastCd:0,kick:0,seen:0,tex:'',down:0};}
+return{grp,body,hullMat,sailMat,flagMat,mastG,dmgU,flag,pen,fig,lamp,wheel,styleI,masts,lastCd:0,kick:0,seen:0,tex:'',down:0};}
 function dropShipView(V){scene.remove(V.grp);V.hullMat.dispose();V.sailMat.dispose();V.flagMat.dispose();V.fig.material.dispose();V.lamp.material.dispose();}
 /* ride the sea, heel into turns, kick from a broadside, and when she is
    done, settle, list and go under -- the sea closes over her */
@@ -9457,6 +9606,7 @@ V.pY=V.pY===undefined?h*0.8:V.pY+(h*0.8-V.pY)*(1-Math.exp(-dts*2.2));
 V.body.position.y=V.pY-sink*sink*48;
 V.body.rotation.z=V.pP+sink*0.55;
 V.body.rotation.x=V.pR+V.kick+sink*0.5*(sinkSpin>0?1:-1);
+if(V.wheel){const wT=clamp((angVel||0)*28,-2.4,2.4);V.wA=(V.wA===undefined?0:V.wA)+(wT-(V.wA||0))*ease;V.wheel.rotation.x=V.wA;}
 /* canvas fills with way on her; fore-and-aft sails swing to leeward */
 const wx=wind.interp.x,wz=wind.interp.y,cross=ca*wz-sa*wx;
 for(const m of V.mastG){m.sqP.scale.x=0.3+0.95*spd;m.faP.scale.z=(cross>0?-1:1)*(0.35+0.85*spd);}
@@ -9703,6 +9853,10 @@ if(m++%5===4)continue;c.job='musket';c.st='walk';c.mk=0.6+Math.random()*2;c.mkS=
 const mx=clamp(fl.x+(Math.random()-0.5)*40,D.x0+2,D.x1-2);c.tx=mx;c.tz=side*D.at(mx).w;}}
 const burning=s.burn>0&&!(s.sinking>0),cheer=t<V.cheerUntil,busy=V.gunUntil||burning;
 for(let i=0;i<crew.length;i++){const c=crew[i];if(i>=alive||c.st==='gone')continue;
+if(s.isPlayer&&gameState===STATE.PLAYING&&typeof camView!=='undefined'&&camView!==0){
+if((camView===1&&c.st==='helm')||(camView===2&&c.st==='top'))continue;
+const Mv=shipModel(V.styleI,V.masts),ca0=camView===1?Mv.camWheel:(camView===2?Mv.camNest:Mv.camBow);
+if(ca0&&Math.hypot(c.x-ca0.x,c.z-ca0.z)<(camView===1?11:7)&&Math.abs(c.y-ca0.y)<8)continue;}
 poseReset();
 /* abandon ship */
 if(s.sinking>0){
@@ -10513,11 +10667,11 @@ renderer.getDrawingBufferSize(_reflSize);
 const rw=Math.max(2,Math.floor(_reflSize.x*0.5)),rh=Math.max(2,Math.floor(_reflSize.y*0.5));
 if(reflRT.width!==rw||reflRT.height!==rh)reflRT.setSize(rw,rh);
 const oldBg=scene.background,oldScale=scene.scale.y;
-const visSea=sea.visible,visFoam=foam.visible,visSh=shipShadows.visible;
+const visSea=sea.visible,visFoam=foam.visible,visSh=shipShadows.visible,visSky=skyDome.visible;
 const oldShadow=renderer.shadowMap.autoUpdate;
 renderer.getClearColor(_reflClear);const oldAlpha=renderer.getClearAlpha();
 try{
-  sea.visible=false;foam.visible=false;shipShadows.visible=false;
+  sea.visible=false;foam.visible=false;shipShadows.visible=false;skyDome.visible=false;
   _reflHidden.length=0;
   for(let i=0;i<scene.children.length;i++)_hideReflTransparent(scene.children[i]);
   scene.background=null;scene.scale.y=-1;
@@ -10527,17 +10681,58 @@ try{
 }finally{
   renderer.shadowMap.autoUpdate=oldShadow;renderer.setRenderTarget(null);renderer.setClearColor(_reflClear,oldAlpha);
   scene.scale.y=oldScale;scene.background=oldBg;
-  sea.visible=visSea;foam.visible=visFoam;shipShadows.visible=visSh;
+  sea.visible=visSea;foam.visible=visFoam;shipShadows.visible=visSh;skyDome.visible=visSky;
   for(let i=0;i<_reflHidden.length;i++)_reflHidden[i].visible=true;
   _reflHidden.length=0;
 }
 }
+const _camEye=new THREE.Vector3(),_camFwd=new THREE.Vector3(),_camDir=new THREE.Vector3(),_camRight=new THREE.Vector3(),_camUp=new THREE.Vector3(0,1,0);
+function syncOnShipCamera(time,dt){
+for(const [s,V] of shipViews){if(V.mastG&&V.mastG[0]&&V.mastG[0].faP)V.mastG[0].faP.visible=!(s.isPlayer&&typeof camView!=='undefined'&&camView===1&&gameState===STATE.PLAYING&&V.masts>=2);}
+if(typeof camView==='undefined'||camView===0||gameState!==STATE.PLAYING||!player){skyDome.visible=false;return false;}
+const V=shipViews.get(player);if(!V){skyDome.visible=false;return false;}
+const M=shipModel(V.styleI,V.masts);
+const anchor=camView===1?M.camWheel:(camView===2?M.camNest:M.camBow);
+if(!anchor){skyDome.visible=false;return false;}
+V.body.updateWorldMatrix(true,false);
+_camEye.copy(anchor).applyMatrix4(V.body.matrixWorld);
+_camEye.y=Math.max(_camEye.y,waveH(_camEye.x,_camEye.z,time)+1.8);
+/* smooth mouse-look angles */
+const ease=1-Math.exp(-Math.min(0.1,(dt||1)/60)*10);
+lookYaw+=(lookYawT-lookYaw)*ease;
+lookPitch+=(lookPitchT-lookPitch)*ease;
+/* ship-aligned heading + subtle damped motion */
+_camFwd.set(1,0,0).transformDirection(V.body.matrixWorld);
+const shipYaw=Math.atan2(-_camFwd.z,_camFwd.x);
+const totalYaw=shipYaw+lookYaw;
+const pitch=clamp(lookPitch+_camFwd.y*0.35,-0.85,0.85);
+const cp=Math.cos(pitch),sp=Math.sin(pitch);
+_camDir.set(Math.cos(totalYaw)*cp,sp,-Math.sin(totalYaw)*cp);
+camera.position.copy(_camEye);
+camera.fov=(camView===1?64:60);camera.near=0.6;camera.far=12000;camera.aspect=W/Math.max(1,H);
+camera.lookAt(_camEye.x+_camDir.x*100,_camEye.y+_camDir.y*100,_camEye.z+_camDir.z*100);
+camera.updateProjectionMatrix();camera.updateMatrixWorld();
+/* horizon sky dome, stars & generous sea haze */
+skyDome.visible=true;skyDome.position.copy(camera.position);stars.position.copy(camera.position);
+skyUni.uTime.value=time;
+scene.fog.near=(weather&&weather.fog>0)?770:1400;scene.fog.far=(weather&&weather.fog>0)?3100:5200;
+for(const P of [ptsN,ptsA]){P.material.uniforms.uFogNear.value=scene.fog.near;P.material.uniforms.uFogFar.value=scene.fog.far;}
+foamMat.uniforms.uFogNear.value=scene.fog.near;foamMat.uniforms.uFogFar.value=scene.fog.far;
+/* crisp deck & nearby-ship shadows */
+const sh=sun.shadow.camera,ext=360;
+sh.left=-ext;sh.right=ext;sh.top=ext;sh.bottom=-ext;sh.near=1;sh.far=1800;sh.updateProjectionMatrix();
+sun.target.position.set(player.pos.x,0,player.pos.y);
+sun.position.copy(sunL).multiplyScalar(700).add(sun.target.position);
+return true;}
 let lastT=0;
 G3.render=function(time){
 const now=performance.now();watchSpeed(now);
 const dt=lastT?Math.min(3,(time-lastT)*60):1;lastT=time;
-syncLight(time,dt);syncCamera();stars.position.copy(camera.position);
-syncSea(time);syncIslands(time,dt);syncShips(time);syncLamps(time);syncCrew(time,dt);syncGuns(time);syncShots(time);
+syncLight(time,dt);syncCamera();
+syncSea(time);syncIslands(time,dt);syncShips(time);
+const inShip=syncOnShipCamera(time,dt);
+if(!inShip)stars.position.copy(camera.position);
+syncLamps(time);syncCrew(time,dt);syncGuns(time);syncShots(time);
 syncFloats(time,dt);syncClouds();syncWeather(time,dt);syncCurrents(time);syncBlockade(time);
 syncParticles(time,dt);flushFoam();
 POST.render(scene,camera,time);
