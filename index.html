@@ -380,15 +380,74 @@ function lsGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
 function lsSet(k,v){try{localStorage.setItem(k,v);}catch(e){}}
 const Snd={
 ctx:null,musicGain:null,sfxGain:null,ambientGain:null,windGain:null,
+musicBus:null,musicOrig:null,musicHall:null,musicEchoIn:null,_noiseBuf:null,
 musicVol:0.4,sfxVol:0.9,ambVol:0.5,musicMute:false,sfxMute:false,ambMute:false,
 mood:'menu',dyn:1,nextNoteTime:0,step:0,timer:null,birdTimer:300,variation:0,region:0,
+/* Build a lush stereo scoring-stage / cathedral impulse response with early
+   reflections and a warm dark exponentially decaying tail. */
+makeHallIR(dur,decay){
+const sr=this.ctx.sampleRate,len=Math.floor(sr*dur),buf=this.ctx.createBuffer(2,len,sr);
+const L=buf.getChannelData(0),R=buf.getChannelData(1);
+let lLp=0,rLp=0;
+for(let i=0;i<len;i++){
+const t=i/sr,env=Math.pow(1-i/len,decay);
+const wnL=Math.random()*2-1,wnR=Math.random()*2-1;
+/* early wood-hall sheen then progressively darker ambient warmth */
+const damp=t<0.12?0.38:(t<0.5?0.22:0.13);
+lLp+=damp*(wnL-lLp);rLp+=damp*(wnR-rLp);
+L[i]=lLp*env*0.85;R[i]=rLp*env*0.85;}
+/* discrete stereo early reflections give unmistakable hall space */
+const er=[[0.017,0.34,0.18],[0.029,0.16,0.31],[0.043,0.28,0.22],[0.061,0.19,0.27],[0.083,0.22,0.15],[0.112,0.14,0.19]];
+for(const [dt,gL,gR] of er){const idx=Math.floor(dt*sr);if(idx<len){L[idx]+=gL;R[idx]+=gR;}}
+return buf;},
+getNoiseBuf(){if(this._noiseBuf)return this._noiseBuf;
+const len=this.ctx.sampleRate*3,buf=this.ctx.createBuffer(1,len,this.ctx.sampleRate),d=buf.getChannelData(0);
+for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
+return this._noiseBuf=buf;},
+/* Route a voice with stereo pan, dry level, hall reverb send & echo send. */
+route(node,pan,revAmt,echoAmt,toOrig){
+const dry=this.ctx.createGain();dry.gain.value=1.0;
+const p=this.ctx.createStereoPanner?this.ctx.createStereoPanner():null;
+if(p){p.pan.value=clamp(pan||0,-0.95,0.95);node.connect(p);p.connect(dry);}else node.connect(dry);
+dry.connect(toOrig?this.musicOrig:this.musicBus);
+if(revAmt>0.01){const rs=this.ctx.createGain();rs.gain.value=revAmt;(p||node).connect(rs);rs.connect(this.musicHall);}
+if(echoAmt>0.01){const es=this.ctx.createGain();es.gain.value=echoAmt;(p||node).connect(es);es.connect(this.musicEchoIn);}},
 init(){if(this.ctx){if(this.ctx.state==='suspended')this.ctx.resume().catch(()=>{});return;}
 try{this.ctx=new(window.AudioContext||window.webkitAudioContext)();}catch(e){return;}
 this.musicGain=this.ctx.createGain();this.sfxGain=this.ctx.createGain();this.ambientGain=this.ctx.createGain();
+/* Orchestral scoring bus: warm booming low-shelf + gentle air + stereo hall
+   reverb + soft dotted-eighth echo + dedicated original-trace sub-bus. */
+this.musicBus=this.ctx.createGain();this.musicBus.gain.value=0.92;
+this.musicOrig=this.ctx.createGain();this.musicOrig.gain.value=0.28;
+this.musicLow=this.ctx.createBiquadFilter();this.musicLow.type='lowshelf';this.musicLow.frequency.value=105;this.musicLow.gain.value=4.8;
+this.musicAir=this.ctx.createBiquadFilter();this.musicAir.type='highshelf';this.musicAir.frequency.value=5200;this.musicAir.gain.value=2.0;
+this.musicComp=this.ctx.createDynamicsCompressor();
+this.musicComp.threshold.value=-16;this.musicComp.knee.value=20;this.musicComp.ratio.value=3.5;this.musicComp.attack.value=0.012;this.musicComp.release.value=0.28;
+/* Stereo concert hall convolution reverb */
+this.musicHall=this.ctx.createConvolver();
+this.musicHall.buffer=this.makeHallIR(3.7,2.45);
+this.musicHallWet=this.ctx.createGain();this.musicHallWet.gain.value=0.62;
+this.musicHallLp=this.ctx.createBiquadFilter();this.musicHallLp.type='lowpass';this.musicHallLp.frequency.value=4200;
+this.musicHall.connect(this.musicHallLp);this.musicHallLp.connect(this.musicHallWet);this.musicHallWet.connect(this.musicComp);
+/* Subtle ping-pong stereo echo bus for heroic horn, harp & timpani tails */
+this.musicEchoIn=this.ctx.createGain();this.musicEchoIn.gain.value=0.55;
+const eLp=this.ctx.createBiquadFilter();eLp.type='lowpass';eLp.frequency.value=1850;
+const dL=this.ctx.createDelay(1.0);dL.delayTime.value=0.33;
+const dR=this.ctx.createDelay(1.0);dR.delayTime.value=0.47;
+const fbL=this.ctx.createGain();fbL.gain.value=0.28;
+const fbR=this.ctx.createGain();fbR.gain.value=0.26;
+const pL=this.ctx.createStereoPanner?this.ctx.createStereoPanner():null;
+const pR=this.ctx.createStereoPanner?this.ctx.createStereoPanner():null;
+this.musicEchoIn.connect(eLp);eLp.connect(dL);dL.connect(fbL);fbL.connect(dR);dR.connect(fbR);fbR.connect(dL);
+const eWet=this.ctx.createGain();eWet.gain.value=0.34;
+if(pL&&pR){pL.pan.value=-0.65;pR.pan.value=0.65;dL.connect(pL);pL.connect(eWet);dR.connect(pR);pR.connect(eWet);}else{dL.connect(eWet);dR.connect(eWet);}
+eWet.connect(this.musicComp);
+/* Sum orchestral ensemble + original trace through warmth EQ & glue comp */
+this.musicBus.connect(this.musicLow);this.musicLow.connect(this.musicAir);this.musicAir.connect(this.musicComp);
+this.musicOrig.connect(this.musicComp);
+this.musicComp.connect(this.musicGain);
 /* All three families now meet a limiter before the speakers rather
-   than summing straight into them. Without it, a full broadside on top
-   of the sea and the score overruns the output, which is heard as the
-   whole mix flattening for an instant. */
+   than summing straight into them. */
 this.master=this.ctx.createDynamicsCompressor();
 this.master.threshold.value=-13;this.master.knee.value=22;
 this.master.ratio.value=6;this.master.attack.value=0.004;this.master.release.value=0.24;
@@ -401,14 +460,8 @@ load(){try{const s=JSON.parse(localStorage.getItem('pv_audio')||'{}');
 this.musicVol=s.mv??0.7;this.sfxVol=s.sv??0.8;this.ambVol=s.av??0.6;
 this.musicMute=s.mm??false;this.sfxMute=s.sm??false;this.ambMute=s.am??false;}catch(e){}},
 save(){try{localStorage.setItem('pv_audio',JSON.stringify({mv:this.musicVol,sv:this.sfxVol,av:this.ambVol,mm:this.musicMute,sm:this.sfxMute,am:this.ambMute}));}catch(e){}},
-/* Bus balance: how loud each family is BEFORE the player's sliders
-   touch it. These were badly out. Ambient ran nearly three times
-   hotter than music while the score's own notes are quiet by design,
-   so the sea buried the music, the boarding clashes and much else.
-   Ambient also steps back during a fight \u2014 you stop noticing weather
-   when someone is shooting at you, and the mix should agree. */
 apply(){if(!this.ctx)return;
-this.musicGain.gain.value=this.musicMute?0:this.musicVol*0.55;
+this.musicGain.gain.value=this.musicMute?0:this.musicVol*0.66;
 this.sfxGain.gain.value=this.sfxMute?0:this.sfxVol*1.10;
 const duck=(this.mood==='battle')?0.55:1.0;
 this.ambientGain.gain.value=this.ambMute?0:this.ambVol*0.20*duck;},
@@ -434,9 +487,9 @@ if(menu){if(barStep===0)this.harp(time,chord,tr);
 if(barStep===0&&Math.floor(step/12)%2===0)this.choir(time,chord,tr,false);
 if(sec.orch.lead)this.melody({orch:{lead:'lyrical'},aug:1,oct:0,tr:0},melStep,time,stepDur*1.4,false);return;}
 if(barStep===0){if(sec.orch.harp)this.harp(time,chord,tr);if(percLvl>=2)this.crash(time);if(sec.dyn>1.1)this.drone(time,chord,tr,stepDur*48);}
-if(barStep===0)this.timpani(time,0.9);else if(barStep===6)this.timpani(time,0.6);
-else if(battle&&(barStep===3||barStep===9))this.timpani(time,0.4);
-if(percLvl>=2&&(barStep===3||barStep===9))this.taiko(time,0.5);
+if(barStep===0)this.timpani(time,0.95);else if(barStep===6)this.timpani(time,0.65);
+else if(battle&&(barStep===3||barStep===9))this.timpani(time,0.45);
+if(percLvl>=2&&(barStep===3||barStep===9))this.taiko(time,0.6);
 if(sec.orch.strings){if(sec.orch.tremolo)this.tremolo(time,chord,tr,battle);else this.gallop(time,chord,tr,barStep,battle);}
 if(sec.orch.bass&&barStep%3===0)this.bassNote(time,chord,tr);
 if(sec.orch.brass){if(barStep===0)this.brass(time,chord,tr,true,battle);else if(barStep===2||barStep===5||barStep===8)this.brass(time,chord,tr,false,battle);}
@@ -444,121 +497,265 @@ if(sec.orch.choir&&barStep===0)this.choir(time,chord,tr,battle);
 if(sec.orch.lead)this.melody(sec,melStep,time,stepDur,battle);
 if(sec.cp)this.counterpoint(melStep,time,stepDur,tr);
 if(this.mood==='sailing'||this.mood==='port')this.humming(melStep,time,stepDur,tr);},
+/* Concert Harp sweeping stereo left-to-right + quiet original triangle trace */
 harp(time,chord,tr){[chord[0],chord[1],chord[2],chord[0]+12].forEach((st,i)=>{
-const t=time+i*0.045,o=this.ctx.createOscillator(),g=this.ctx.createGain();
-o.type='triangle';o.frequency.value=this.freq(st+12+tr);o.connect(g);g.connect(this.musicGain);
-g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(0.11*this.dyn,t+0.01);g.gain.exponentialRampToValueAtTime(0.001,t+0.5);
-o.start(t);o.stop(t+0.5);});},
-crash(time){const len=this.ctx.sampleRate*1.2,buf=this.ctx.createBuffer(1,len,this.ctx.sampleRate),d=buf.getChannelData(0);
-for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,1.5);
-const s=this.ctx.createBufferSource();s.buffer=buf;const f=this.ctx.createBiquadFilter();f.type='highpass';f.frequency.value=4000;
-const g=this.ctx.createGain();g.gain.setValueAtTime(0.22*this.dyn,time);g.gain.exponentialRampToValueAtTime(0.001,time+1.2);
-s.connect(f);f.connect(g);g.connect(this.musicGain);s.start(time);},
-drone(time,chord,tr,dur){const o=this.ctx.createOscillator(),g=this.ctx.createGain(),f=this.ctx.createBiquadFilter();
-o.type='sawtooth';o.frequency.value=this.freq(chord[0]+tr);f.type='lowpass';f.frequency.value=250;
-o.connect(f);f.connect(g);g.connect(this.musicGain);
-g.gain.setValueAtTime(0,time);g.gain.linearRampToValueAtTime(0.14*this.dyn,time+0.5);
-g.gain.setValueAtTime(0.14*this.dyn,time+Math.max(0.6,dur-0.5));g.gain.linearRampToValueAtTime(0,time+dur);
-o.start(time);o.stop(time+dur);},
-tremolo(time,chord,tr,battle){const st=(Math.random()<0.5)?chord[0]:chord[2];
+const t=time+i*0.045,pan=-0.55+i*0.36,fr=this.freq(st+12+tr);
+/* original trace */
+const oo=this.ctx.createOscillator(),og=this.ctx.createGain();
+oo.type='triangle';oo.frequency.value=fr;oo.connect(og);this.route(og,pan*0.5,0.12,0,true);
+og.gain.setValueAtTime(0,t);og.gain.linearRampToValueAtTime(0.11*this.dyn,t+0.01);og.gain.exponentialRampToValueAtTime(0.001,t+0.5);
+oo.start(t);oo.stop(t+0.52);
+/* lush concert harp pluck with sparkling overtone ringing through the hall */
+const o1=this.ctx.createOscillator(),o2=this.ctx.createOscillator(),g=this.ctx.createGain(),f=this.ctx.createBiquadFilter();
+o1.type='triangle';o1.frequency.value=fr;o2.type='sine';o2.frequency.value=fr*2;
+const g2=this.ctx.createGain();g2.gain.value=0.28;
+f.type='lowpass';f.frequency.setValueAtTime(5400,t);f.frequency.exponentialRampToValueAtTime(1400,t+1.6);
+o1.connect(f);o2.connect(g2);g2.connect(f);f.connect(g);
+this.route(g,pan,0.72,0.42,false);
+g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(0.12*this.dyn,t+0.008);g.gain.exponentialRampToValueAtTime(0.001,t+1.85);
+o1.start(t);o2.start(t);o1.stop(t+1.9);o2.stop(t+1.9);});},
+/* Shimmering symphonic piatti cymbal crash ringing across the hall */
+crash(time){const s=this.ctx.createBufferSource();s.buffer=this.getNoiseBuf();
+const f1=this.ctx.createBiquadFilter();f1.type='highpass';f1.frequency.value=3200;
+const f2=this.ctx.createBiquadFilter();f2.type='bandpass';f2.frequency.value=6800;f2.Q.value=0.6;
+const g=this.ctx.createGain();g.gain.setValueAtTime(0.001,time);g.gain.linearRampToValueAtTime(0.18*this.dyn,time+0.025);g.gain.exponentialRampToValueAtTime(0.001,time+3.1);
+s.connect(f1);f1.connect(f2);f2.connect(g);this.route(g,0.22,0.85,0.25,false);s.start(time,0,3.2);},
+/* Booming organ/contrabass/low-brass pedal drone + subtle original trace */
+drone(time,chord,tr,dur){const f0=this.freq(chord[0]+tr);
+const oo=this.ctx.createOscillator(),og=this.ctx.createGain(),of=this.ctx.createBiquadFilter();
+oo.type='sawtooth';oo.frequency.value=f0;of.type='lowpass';of.frequency.value=240;
+oo.connect(of);of.connect(og);this.route(og,0,0.1,0,true);
+og.gain.setValueAtTime(0,time);og.gain.linearRampToValueAtTime(0.14*this.dyn,time+0.5);
+og.gain.setValueAtTime(0.14*this.dyn,time+Math.max(0.6,dur-0.5));og.gain.linearRampToValueAtTime(0,time+dur);
+oo.start(time);oo.stop(time+dur+0.05);
+/* full ensemble bowed contrabass + sub-octave foundation */
+for(const [mult,pan,dt,vol] of [[0.5,0,0,0.13],[1,-0.32,-0.004,0.08],[1,0.32,0.004,0.08]]){
 const o=this.ctx.createOscillator(),g=this.ctx.createGain(),f=this.ctx.createBiquadFilter();
-o.type='sawtooth';o.frequency.value=this.freq(st+12+tr);f.type='lowpass';f.frequency.value=battle?2000:1400;
-o.connect(f);f.connect(g);g.connect(this.musicGain);
-g.gain.setValueAtTime(0,time);g.gain.linearRampToValueAtTime(0.07*this.dyn,time+0.008);g.gain.exponentialRampToValueAtTime(0.001,time+0.09);
-o.start(time);o.stop(time+0.1);},
+o.type=mult<1?'sine':'sawtooth';o.frequency.value=f0*mult*(1+dt);
+f.type='lowpass';f.frequency.value=mult<1?140:280;
+o.connect(f);f.connect(g);this.route(g,pan,0.68,0.1,false);
+g.gain.setValueAtTime(0,time);g.gain.linearRampToValueAtTime(vol*this.dyn,time+0.75);
+g.gain.setValueAtTime(vol*this.dyn,time+Math.max(0.8,dur-0.75));g.gain.linearRampToValueAtTime(0,time+dur+0.2);
+o.start(time);o.stop(time+dur+0.25);}},
+/* Lush wide stereo tremolo string ensemble + original pluck trace */
+tremolo(time,chord,tr,battle){const st=(Math.random()<0.5)?chord[0]:chord[2],fr=this.freq(st+12+tr);
+const oo=this.ctx.createOscillator(),og=this.ctx.createGain(),of=this.ctx.createBiquadFilter();
+oo.type='sawtooth';oo.frequency.value=fr;of.type='lowpass';of.frequency.value=battle?2000:1400;
+oo.connect(of);of.connect(og);this.route(og,0,0.1,0,true);
+og.gain.setValueAtTime(0,time);og.gain.linearRampToValueAtTime(0.07*this.dyn,time+0.008);og.gain.exponentialRampToValueAtTime(0.001,time+0.09);
+oo.start(time);oo.stop(time+0.1);
+for(const [dc,pan] of [[-0.007,-0.58],[0.007,0.58]]){
+const o=this.ctx.createOscillator(),g=this.ctx.createGain(),f=this.ctx.createBiquadFilter();
+o.type='sawtooth';o.frequency.value=fr*(1+dc);f.type='lowpass';f.frequency.value=battle?2350:1550;f.Q.value=0.9;
+o.connect(f);f.connect(g);this.route(g,pan,0.62,0.14,false);
+g.gain.setValueAtTime(0,time);g.gain.linearRampToValueAtTime(0.048*this.dyn,time+0.012);g.gain.exponentialRampToValueAtTime(0.001,time+0.16);
+o.start(time);o.stop(time+0.18);}},
+/* Full symphonic spiccato string gallop (violins L / violas & cellos R) + original trace */
 gallop(time,chord,tr,barStep,battle){const pattern=[chord[0],chord[2],chord[0],chord[1]];
 const fr=this.freq(pattern[barStep%4]+12+tr);
-for(let i=0;i<2;i++){const o=this.ctx.createOscillator(),g=this.ctx.createGain(),f=this.ctx.createBiquadFilter();
-o.type='sawtooth';o.frequency.value=fr*(1+i*0.005);f.type='lowpass';f.frequency.value=battle?1800:1200;f.Q.value=1;
-o.connect(f);f.connect(g);g.connect(this.musicGain);
-const vel=(battle?0.15:0.09)*this.dyn;
-g.gain.setValueAtTime(0,time);g.gain.linearRampToValueAtTime(vel,time+0.01);g.gain.exponentialRampToValueAtTime(0.001,time+0.12);
-o.start(time);o.stop(time+0.12);}},
-bassNote(time,chord,tr){const o=this.ctx.createOscillator(),g=this.ctx.createGain(),f=this.ctx.createBiquadFilter();
-o.type='triangle';o.frequency.value=this.freq(chord[0]+tr);f.type='lowpass';f.frequency.value=300;
-o.connect(f);f.connect(g);g.connect(this.musicGain);
-g.gain.setValueAtTime(0,time);g.gain.linearRampToValueAtTime(0.26*this.dyn,time+0.02);g.gain.exponentialRampToValueAtTime(0.001,time+0.4);
-o.start(time);o.stop(time+0.4);},
-brass(time,chord,tr,accent,battle){const master=this.ctx.createGain();master.connect(this.musicGain);
-chord.forEach((interval,i)=>{for(let j=0;j<3;j++){
-const o=this.ctx.createOscillator(),og=this.ctx.createGain(),f=this.ctx.createBiquadFilter();
-o.type='sawtooth';o.frequency.value=this.freq(interval+(i===0?12:24)+tr)*(1+((j-1)*3)/1000);
-f.type='lowpass';f.frequency.setValueAtTime(400,time);
-f.frequency.linearRampToValueAtTime(battle?2500:1500,time+0.1);f.frequency.exponentialRampToValueAtTime(600,time+0.4);
-o.connect(f);f.connect(og);og.connect(master);
-const vel=((accent?0.28:0.14)/(i+1))*this.dyn;
-og.gain.setValueAtTime(0,time);og.gain.linearRampToValueAtTime(vel,time+(accent?0.05:0.2));og.gain.exponentialRampToValueAtTime(0.001,time+0.6);
-o.start(time);o.stop(time+0.6);}});},
-choir(time,chord,tr,battle){[chord[0],chord[2]].forEach((interval,i)=>{
+const oo=this.ctx.createOscillator(),og=this.ctx.createGain(),of=this.ctx.createBiquadFilter();
+oo.type='sawtooth';oo.frequency.value=fr;of.type='lowpass';of.frequency.value=battle?1800:1200;
+oo.connect(of);of.connect(og);this.route(og,0,0.08,0,true);
+const ov=(battle?0.12:0.08)*this.dyn;
+og.gain.setValueAtTime(0,time);og.gain.linearRampToValueAtTime(ov,time+0.01);og.gain.exponentialRampToValueAtTime(0.001,time+0.12);
+oo.start(time);oo.stop(time+0.13);
+for(const [dc,pan,mult,v] of [[-0.009,-0.62,1,0.068],[0.003,-0.25,1,0.056],[0.009,0.58,0.5,0.082],[-0.004,0.32,1,0.055]]){
 const o=this.ctx.createOscillator(),g=this.ctx.createGain(),f=this.ctx.createBiquadFilter();
-o.type='triangle';o.frequency.value=this.freq(interval+tr)*(1+i*0.002);f.type='lowpass';f.frequency.value=600;
-o.connect(f);f.connect(g);g.connect(this.musicGain);
-const vol=(battle?0.06:0.04)*this.dyn;
-g.gain.setValueAtTime(0,time);g.gain.linearRampToValueAtTime(vol,time+1.0);g.gain.linearRampToValueAtTime(0,time+3.2);
-o.start(time);o.stop(time+3.2);});},
+o.type='sawtooth';o.frequency.value=fr*mult*(1+dc);
+f.type='lowpass';f.frequency.value=mult<1?620:(battle?2200:1450);f.Q.value=1.1;
+o.connect(f);f.connect(g);this.route(g,pan,0.58,0.12,false);
+const vel=v*(battle?1.25:0.88)*this.dyn;
+g.gain.setValueAtTime(0,time);g.gain.linearRampToValueAtTime(vel,time+0.016);g.gain.exponentialRampToValueAtTime(0.001,time+0.22);
+o.start(time);o.stop(time+0.24);}},
+/* Booming orchestral contrabass & cello pizzicato/bow + original triangle trace */
+bassNote(time,chord,tr){const fr=this.freq(chord[0]+tr);
+const oo=this.ctx.createOscillator(),og=this.ctx.createGain(),of=this.ctx.createBiquadFilter();
+oo.type='triangle';oo.frequency.value=fr;of.type='lowpass';of.frequency.value=300;
+oo.connect(of);of.connect(og);this.route(og,0,0.1,0,true);
+og.gain.setValueAtTime(0,time);og.gain.linearRampToValueAtTime(0.24*this.dyn,time+0.02);og.gain.exponentialRampToValueAtTime(0.001,time+0.4);
+oo.start(time);oo.stop(time+0.42);
+/* sub-octave booming foundation + bowed cello grit */
+for(const [type,mult,pan,fc,vol,dec] of [['sine',0.5,0,150,0.28,0.72],['sawtooth',1,0.38,320,0.12,0.56],['triangle',1,-0.28,420,0.15,0.62]]){
+const o=this.ctx.createOscillator(),g=this.ctx.createGain(),f=this.ctx.createBiquadFilter();
+o.type=type;o.frequency.value=fr*mult;f.type='lowpass';f.frequency.value=fc;
+o.connect(f);f.connect(g);this.route(g,pan,0.52,0.08,false);
+g.gain.setValueAtTime(0,time);g.gain.linearRampToValueAtTime(vol*this.dyn,time+0.028);g.gain.exponentialRampToValueAtTime(0.001,time+dec);
+o.start(time);o.stop(time+dec+0.05);}},
+/* Massive stereo French Horns, Trombones & Tuba brass section + original trace */
+brass(time,chord,tr,accent,battle){
+const dur=accent?1.05:0.72;
+chord.forEach((interval,i)=>{
+const fr=this.freq(interval+(i===0?12:24)+tr);
+/* original dry trace */
+const oo=this.ctx.createOscillator(),og=this.ctx.createGain(),of=this.ctx.createBiquadFilter();
+oo.type='sawtooth';oo.frequency.value=fr;of.type='lowpass';of.frequency.setValueAtTime(420,time);of.frequency.linearRampToValueAtTime(battle?2100:1400,time+0.1);
+oo.connect(of);of.connect(og);this.route(og,0,0.1,0,true);
+og.gain.setValueAtTime(0,time);og.gain.linearRampToValueAtTime(((accent?0.18:0.1)/(i+1))*this.dyn,time+(accent?0.05:0.16));og.gain.exponentialRampToValueAtTime(0.001,time+0.58);
+oo.start(time);oo.stop(time+0.6);
+/* wide orchestral brass ensemble */
+const spread=i===0?[-0.45,0.45]:(i===1?[-0.68,0.0]:[0.68,0.2]);
+spread.forEach((pan,j)=>{
+const o=this.ctx.createOscillator(),g=this.ctx.createGain(),f=this.ctx.createBiquadFilter();
+o.type='sawtooth';o.frequency.value=fr*(1+((j?5:-5)/1000));
+f.type='lowpass';f.Q.value=accent?1.6:1.0;
+f.frequency.setValueAtTime(280,time);
+f.frequency.linearRampToValueAtTime(battle?(accent?3000:2100):(accent?1900:1300),time+(accent?0.08:0.18));
+f.frequency.exponentialRampToValueAtTime(520,time+dur);
+o.connect(f);f.connect(g);this.route(g,pan,0.74,accent?0.36:0.20,false);
+const vel=((accent?0.135:0.072)/(1+i*0.42))*this.dyn;
+g.gain.setValueAtTime(0,time);g.gain.linearRampToValueAtTime(vel,time+(accent?0.06:0.16));g.gain.exponentialRampToValueAtTime(0.001,time+dur);
+o.start(time);o.stop(time+dur+0.08);});});
+/* booming tuba sub-octave punch on accented brass hits */
+if(accent){const tf=this.freq(chord[0]+tr);
+const ot=this.ctx.createOscillator(),gt=this.ctx.createGain(),ft=this.ctx.createBiquadFilter();
+ot.type='sawtooth';ot.frequency.value=tf;ft.type='lowpass';ft.frequency.setValueAtTime(160,time);ft.frequency.linearRampToValueAtTime(540,time+0.12);ft.frequency.exponentialRampToValueAtTime(180,time+1.1);
+ot.connect(ft);ft.connect(gt);this.route(gt,0.18,0.78,0.22,false);
+gt.gain.setValueAtTime(0,time);gt.gain.linearRampToValueAtTime(0.22*this.dyn,time+0.07);gt.gain.exponentialRampToValueAtTime(0.001,time+1.2);
+ot.start(time);ot.stop(time+1.25);}},
+/* Cathedral SATB formant-filtered choir + original muffled fifth trace */
+choir(time,chord,tr,battle){const voices=[chord[0],chord[2],chord[0]+12];
+[chord[0],chord[2]].forEach((interval,i)=>{
+const oo=this.ctx.createOscillator(),og=this.ctx.createGain(),of=this.ctx.createBiquadFilter();
+oo.type='triangle';oo.frequency.value=this.freq(interval+tr);of.type='lowpass';of.frequency.value=600;
+oo.connect(of);of.connect(og);this.route(og,0,0.1,0,true);
+og.gain.setValueAtTime(0,time);og.gain.linearRampToValueAtTime((battle?0.06:0.04)*this.dyn,time+1.0);og.gain.linearRampToValueAtTime(0,time+3.2);
+oo.start(time);oo.stop(time+3.25);});
+voices.forEach((interval,i)=>{const fr=this.freq(interval+tr);
+for(const [dc,pan] of [[-0.008,-0.65],[0.008,0.65]]){
+const o=this.ctx.createOscillator(),g=this.ctx.createGain();
+const fA=this.ctx.createBiquadFilter(),fB=this.ctx.createBiquadFilter();
+o.type='sawtooth';o.frequency.value=fr*(1+dc);
+/* warm "OH / AH" choral formant shaping */
+fA.type='bandpass';fA.frequency.value=battle?720:540;fA.Q.value=2.0;
+fB.type='bandpass';fB.frequency.value=battle?1220:980;fB.Q.value=2.4;
+const mix=this.ctx.createGain();mix.gain.value=0.7;
+o.connect(fA);o.connect(fB);fA.connect(mix);fB.connect(mix);mix.connect(g);
+this.route(g,pan,0.92,0.18,false);
+const vol=(battle?0.055:0.038)/(1+i*0.2)*this.dyn;
+g.gain.setValueAtTime(0,time);g.gain.linearRampToValueAtTime(vol,time+1.05);g.gain.setValueAtTime(vol*0.85,time+2.3);g.gain.linearRampToValueAtTime(0,time+4.1);
+o.start(time);o.stop(time+4.15);}});},
 melody(sec,melStep,time,stepDur,battle){const theme=sec.orch.lead==='heroic'?HEROIC:LYRICAL;
 const reg=REGION[this.region]||REGION[0];
 const tr=(sec.tr||0)+(sec.oct||0)+reg.off;
 const varOff=this.variation===1?12:(this.variation===2?-2:0);
 for(let i=0;i<theme.length;i++){if(sec.aug&&i%2!==0)continue;const n=theme[i];
 if(n[0]===melStep)this.lead(time,n[1]+tr+varOff,n[2]*stepDur*(sec.aug?2:1)*0.92,battle);}},
-/* A voice humming the tune the counterpoint already plays. This was
-   built once and removed because it could not be heard — which turned
-   out to be the mix, not the feature: music was sitting at roughly a
-   tenth of the sea's level. With the buses rebalanced it is back, and
-   louder than it was. Wordless, so it can be synthesised: a sine with
-   a slow vibrato pushed through a narrow band around the vowel
-   region, which is what separates a hum from a flute. Never in
-   battle — nobody hums under fire. */
+/* Warm choral hum doubled by solo English horn / low cello + original trace */
 humming(melStep,time,stepDur,tr){
 for(const nt of LYRICAL){if(nt[0]!==melStep)continue;
-const dur=Math.max(0.25,nt[2]*stepDur*0.95);
-const f0=this.freq(nt[1]-12+tr);
-const o=this.ctx.createOscillator(),g=this.ctx.createGain(),f=this.ctx.createBiquadFilter();
+const dur=Math.max(0.28,nt[2]*stepDur*0.95),f0=this.freq(nt[1]-12+tr);
+const oo=this.ctx.createOscillator(),og=this.ctx.createGain(),of=this.ctx.createBiquadFilter();
 const vib=this.ctx.createOscillator(),vg=this.ctx.createGain();
-o.type='sine';o.frequency.value=f0;
-vib.type='sine';vib.frequency.value=5.0+Math.random()*0.6;vg.gain.value=f0*0.007;
-vib.connect(vg);vg.connect(o.frequency);
-f.type='bandpass';f.frequency.value=520;f.Q.value=0.85;
-o.connect(f);f.connect(g);g.connect(this.musicGain);
-const vol=Math.max(0.006,0.10*this.dyn);
-g.gain.setValueAtTime(0.0001,time);
-g.gain.linearRampToValueAtTime(vol,time+0.14);
-g.gain.setValueAtTime(vol,time+Math.max(0.16,dur-0.18));
-g.gain.exponentialRampToValueAtTime(0.0008,time+dur);
-o.start(time);vib.start(time);
-o.stop(time+dur+0.06);vib.stop(time+dur+0.06);}},
+oo.type='sine';oo.frequency.value=f0;vib.type='sine';vib.frequency.value=5.0+Math.random()*0.6;vg.gain.value=f0*0.007;
+vib.connect(vg);vg.connect(oo.frequency);of.type='bandpass';of.frequency.value=520;of.Q.value=0.85;
+oo.connect(of);of.connect(og);this.route(og,0.2,0.18,0,true);
+const vol=Math.max(0.006,0.095*this.dyn);
+og.gain.setValueAtTime(0.0001,time);og.gain.linearRampToValueAtTime(vol,time+0.14);
+og.gain.setValueAtTime(vol,time+Math.max(0.16,dur-0.18));og.gain.exponentialRampToValueAtTime(0.0008,time+dur);
+oo.start(time);vib.start(time);oo.stop(time+dur+0.06);vib.stop(time+dur+0.06);
+/* warm echoing vocal/cello hall swell */
+const o2=this.ctx.createOscillator(),g2=this.ctx.createGain(),f2=this.ctx.createBiquadFilter();
+o2.type='triangle';o2.frequency.value=f0*1.002;f2.type='bandpass';f2.frequency.value=640;f2.Q.value=1.2;
+o2.connect(f2);f2.connect(g2);this.route(g2,-0.32,0.85,0.28,false);
+g2.gain.setValueAtTime(0.0001,time);g2.gain.linearRampToValueAtTime(vol*0.72,time+0.18);g2.gain.exponentialRampToValueAtTime(0.0008,time+dur+0.28);
+o2.start(time);o2.stop(time+dur+0.34);}},
+/* Full cello section counterpoint + original triangle trace */
 counterpoint(melStep,time,stepDur,tr){for(const n of LYRICAL){if(n[0]===melStep){
-const dur=n[2]*stepDur*0.9,o=this.ctx.createOscillator(),g=this.ctx.createGain(),f=this.ctx.createBiquadFilter();
-o.type='triangle';o.frequency.value=this.freq(n[1]-12+tr);f.type='lowpass';f.frequency.value=1200;
-o.connect(f);f.connect(g);g.connect(this.musicGain);
-g.gain.setValueAtTime(0,time);g.gain.linearRampToValueAtTime(0.07*this.dyn,time+0.03);g.gain.exponentialRampToValueAtTime(0.001,time+dur);
-o.start(time);o.stop(time+dur+0.05);}}},
-lead(time,semitone,durSec,battle){const fr=this.freq(semitone);
+const dur=n[2]*stepDur*0.92,fr=this.freq(n[1]-12+tr);
+const oo=this.ctx.createOscillator(),og=this.ctx.createGain(),of=this.ctx.createBiquadFilter();
+oo.type='triangle';oo.frequency.value=fr;of.type='lowpass';of.frequency.value=1200;
+oo.connect(of);of.connect(og);this.route(og,0,0.1,0,true);
+og.gain.setValueAtTime(0,time);og.gain.linearRampToValueAtTime(0.07*this.dyn,time+0.03);og.gain.exponentialRampToValueAtTime(0.001,time+dur);
+oo.start(time);oo.stop(time+dur+0.06);
+for(const [dc,pan] of [[-0.006,0.42],[0.006,0.68]]){
 const o=this.ctx.createOscillator(),g=this.ctx.createGain(),f=this.ctx.createBiquadFilter();
-const lfo=this.ctx.createOscillator(),lg=this.ctx.createGain();
-o.type='triangle';o.frequency.value=fr;lfo.frequency.value=5.5;lg.gain.value=fr*0.012;
-lfo.connect(lg);lg.connect(o.frequency);f.type='highpass';f.frequency.value=300;
-o.connect(f);f.connect(g);g.connect(this.musicGain);
-const vol=(battle?0.24:0.15)*this.dyn;
-g.gain.setValueAtTime(0,time);g.gain.linearRampToValueAtTime(vol,time+0.03);
-g.gain.setValueAtTime(vol,time+durSec*0.7);g.gain.exponentialRampToValueAtTime(0.001,time+durSec);
-o.start(time);o.stop(time+durSec+0.05);lfo.start(time);lfo.stop(time+durSec);
+o.type='sawtooth';o.frequency.value=fr*(1+dc);f.type='lowpass';f.frequency.value=980;f.Q.value=1.2;
+o.connect(f);f.connect(g);this.route(g,pan,0.68,0.22,false);
+g.gain.setValueAtTime(0,time);g.gain.linearRampToValueAtTime(0.052*this.dyn,time+0.055);g.gain.exponentialRampToValueAtTime(0.001,time+dur+0.22);
+o.start(time);o.stop(time+dur+0.26);}}}},
+/* Soaring orchestral lead: 3-violin ensemble + French horn unison + piccolo shimmer + original trace */
+lead(time,semitone,durSec,battle){const fr=this.freq(semitone);
+/* 1. Original classic triangle + sub-octave sine trace underneath */
+const oo=this.ctx.createOscillator(),og=this.ctx.createGain(),of=this.ctx.createBiquadFilter();
+const olfo=this.ctx.createOscillator(),olg=this.ctx.createGain();
+oo.type='triangle';oo.frequency.value=fr;olfo.frequency.value=5.5;olg.gain.value=fr*0.011;
+olfo.connect(olg);olg.connect(oo.frequency);of.type='highpass';of.frequency.value=300;
+oo.connect(of);of.connect(og);this.route(og,0,0.12,0,true);
+const ov=(battle?0.22:0.15)*this.dyn;
+og.gain.setValueAtTime(0,time);og.gain.linearRampToValueAtTime(ov,time+0.03);
+og.gain.setValueAtTime(ov,time+durSec*0.7);og.gain.exponentialRampToValueAtTime(0.001,time+durSec);
+oo.start(time);oo.stop(time+durSec+0.05);olfo.start(time);olfo.stop(time+durSec+0.05);
+const os=this.ctx.createOscillator(),ogs=this.ctx.createGain();
+os.type='sine';os.frequency.value=fr*0.5;os.connect(ogs);this.route(ogs,0,0.1,0,true);
+ogs.gain.setValueAtTime(0,time);ogs.gain.linearRampToValueAtTime(ov*0.48,time+0.03);ogs.gain.exponentialRampToValueAtTime(0.001,time+durSec);
+os.start(time);os.stop(time+durSec+0.05);
+/* 2. Wide detuned violin ensemble (panned left-center) */
+const vLfo=this.ctx.createOscillator(),vLg=this.ctx.createGain();
+vLfo.frequency.value=5.3;vLg.gain.value=0;vLg.gain.setValueAtTime(0,time);vLg.gain.linearRampToValueAtTime(fr*0.0085,time+Math.min(0.28,durSec*0.4));
+vLfo.connect(vLg);vLfo.start(time);vLfo.stop(time+durSec+0.35);
+const vol=(battle?0.095:0.068)*this.dyn;
+for(const [dc,pan] of [[-0.008,-0.52],[0.0,-0.18],[0.008,-0.36]]){
+const o=this.ctx.createOscillator(),g=this.ctx.createGain(),f=this.ctx.createBiquadFilter();
+o.type='sawtooth';o.frequency.value=fr*(1+dc);vLg.connect(o.frequency);
+f.type='lowpass';f.frequency.setValueAtTime(battle?2800:2100,time);f.frequency.exponentialRampToValueAtTime(1400,time+durSec);f.Q.value=1.0;
+o.connect(f);f.connect(g);this.route(g,pan,0.74,0.34,false);
+g.gain.setValueAtTime(0,time);g.gain.linearRampToValueAtTime(vol,time+0.055);
+g.gain.setValueAtTime(vol*0.9,time+durSec*0.72);g.gain.exponentialRampToValueAtTime(0.001,time+durSec+0.26);
+o.start(time);o.stop(time+durSec+0.32);}
+/* 3. Noble echoing French horn doubling one octave down (panned right-center) */
+const oh=this.ctx.createOscillator(),gh=this.ctx.createGain(),fh=this.ctx.createBiquadFilter();
+oh.type='sawtooth';oh.frequency.value=fr*0.5;
+fh.type='lowpass';fh.Q.value=1.4;fh.frequency.setValueAtTime(380,time);fh.frequency.linearRampToValueAtTime(battle?2100:1350,time+0.09);fh.frequency.exponentialRampToValueAtTime(520,time+durSec+0.25);
+oh.connect(fh);fh.connect(gh);this.route(gh,0.40,0.82,0.42,false);
+gh.gain.setValueAtTime(0,time);gh.gain.linearRampToValueAtTime(vol*1.15,time+0.065);
+gh.gain.setValueAtTime(vol,time+durSec*0.65);gh.gain.exponentialRampToValueAtTime(0.001,time+durSec+0.32);
+oh.start(time);oh.stop(time+durSec+0.38);
+/* 4. Bright flute/piccolo shimmer during battle peaks */
+if(battle&&fr<1400){const op=this.ctx.createOscillator(),gp=this.ctx.createGain();
+op.type='sine';op.frequency.value=fr*2;op.connect(gp);this.route(gp,0.28,0.85,0.44,false);
+gp.gain.setValueAtTime(0,time);gp.gain.linearRampToValueAtTime(vol*0.32,time+0.04);gp.gain.exponentialRampToValueAtTime(0.001,time+durSec+0.2);
+op.start(time);op.stop(time+durSec+0.25);}},
+/* Booming concert timpani kettledrum (layered pitch drop + shell boom + mallet hit) */
+timpani(time,vel){
+/* original trace */
+const oo=this.ctx.createOscillator(),og=this.ctx.createGain();
+oo.type='sine';oo.frequency.setValueAtTime(90,time);oo.frequency.exponentialRampToValueAtTime(45,time+0.15);
+oo.connect(og);this.route(og,0,0.12,0,true);
+og.gain.setValueAtTime(vel*0.5*this.dyn,time);og.gain.exponentialRampToValueAtTime(0.001,time+0.55);
+oo.start(time);oo.stop(time+0.58);
+/* booming kettle drum fundamental + resonant harmonic + felt mallet thump */
+const o1=this.ctx.createOscillator(),g1=this.ctx.createGain(),f1=this.ctx.createBiquadFilter();
+o1.type='sine';o1.frequency.setValueAtTime(106,time);o1.frequency.exponentialRampToValueAtTime(44,time+0.18);
+f1.type='lowpass';f1.frequency.setValueAtTime(240,time);f1.frequency.exponentialRampToValueAtTime(85,time+1.4);
+o1.connect(f1);f1.connect(g1);this.route(g1,-0.22,0.88,0.28,false);
+g1.gain.setValueAtTime(0.001,time);g1.gain.linearRampToValueAtTime(vel*0.92*this.dyn,time+0.006);g1.gain.exponentialRampToValueAtTime(0.001,time+1.85);
+o1.start(time);o1.stop(time+1.9);
 const o2=this.ctx.createOscillator(),g2=this.ctx.createGain();
-o2.type='sine';o2.frequency.value=fr/2;o2.connect(g2);g2.connect(this.musicGain);
-g2.gain.setValueAtTime(0,time);g2.gain.linearRampToValueAtTime(vol*0.5,time+0.03);g2.gain.exponentialRampToValueAtTime(0.001,time+durSec);
-o2.start(time);o2.stop(time+durSec+0.05);},
-timpani(time,vel){const o=this.ctx.createOscillator(),g=this.ctx.createGain(),f=this.ctx.createBiquadFilter();
-o.type='sine';o.frequency.setValueAtTime(90,time);o.frequency.exponentialRampToValueAtTime(45,time+0.15);
-f.type='lowpass';f.frequency.setValueAtTime(200,time);f.frequency.linearRampToValueAtTime(80,time+0.2);
-o.connect(f);f.connect(g);g.connect(this.musicGain);
-g.gain.setValueAtTime(vel*0.85*this.dyn,time);g.gain.exponentialRampToValueAtTime(0.001,time+0.6);
-o.start(time);o.stop(time+0.6);},
-taiko(time,vel){const len=this.ctx.sampleRate*0.15,buf=this.ctx.createBuffer(1,len,this.ctx.sampleRate),d=buf.getChannelData(0);
-for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
-const s=this.ctx.createBufferSource();s.buffer=buf;const f=this.ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=400;
-const g=this.ctx.createGain();s.connect(f);f.connect(g);g.connect(this.musicGain);
-g.gain.setValueAtTime(vel*0.5*this.dyn,time);g.gain.exponentialRampToValueAtTime(0.001,time+0.15);s.start(time);},
+o2.type='triangle';o2.frequency.setValueAtTime(160,time);o2.frequency.exponentialRampToValueAtTime(66,time+0.14);
+o2.connect(g2);this.route(g2,-0.18,0.78,0.22,false);
+g2.gain.setValueAtTime(vel*0.26*this.dyn,time);g2.gain.exponentialRampToValueAtTime(0.001,time+0.95);
+o2.start(time);o2.stop(time+1.0);
+const ns=this.ctx.createBufferSource();ns.buffer=this.getNoiseBuf();
+const nf=this.ctx.createBiquadFilter();nf.type='lowpass';nf.frequency.value=380;
+const ng=this.ctx.createGain();ns.connect(nf);nf.connect(ng);this.route(ng,-0.2,0.65,0.18,false);
+ng.gain.setValueAtTime(vel*0.32*this.dyn,time);ng.gain.exponentialRampToValueAtTime(0.001,time+0.16);
+ns.start(time,0,0.18);},
+/* Thunderous wide war-drum taiko hit */
+taiko(time,vel){
+const ns0=this.ctx.createBufferSource();ns0.buffer=this.getNoiseBuf();
+const f0=this.ctx.createBiquadFilter();f0.type='lowpass';f0.frequency.value=400;
+const g0=this.ctx.createGain();ns0.connect(f0);f0.connect(g0);this.route(g0,0,0.1,0,true);
+g0.gain.setValueAtTime(vel*0.32*this.dyn,time);g0.gain.exponentialRampToValueAtTime(0.001,time+0.15);ns0.start(time,0,0.16);
+/* deep booming drum skin + sharp stick slap echoing wide across the sea */
+const o=this.ctx.createOscillator(),g=this.ctx.createGain();
+o.type='sine';o.frequency.setValueAtTime(126,time);o.frequency.exponentialRampToValueAtTime(38,time+0.24);
+o.connect(g);this.route(g,0.34,0.86,0.32,false);
+g.gain.setValueAtTime(0.001,time);g.gain.linearRampToValueAtTime(vel*0.72*this.dyn,time+0.005);g.gain.exponentialRampToValueAtTime(0.001,time+1.05);
+o.start(time);o.stop(time+1.1);
+const ns=this.ctx.createBufferSource();ns.buffer=this.getNoiseBuf();
+const nf=this.ctx.createBiquadFilter();nf.type='bandpass';nf.frequency.value=560;nf.Q.value=0.9;
+const ng=this.ctx.createGain();ns.connect(nf);nf.connect(ng);this.route(ng,0.40,0.78,0.28,false);
+ng.gain.setValueAtTime(vel*0.36*this.dyn,time);ng.gain.exponentialRampToValueAtTime(0.001,time+0.28);ns.start(time,0,0.30);},
 startAmbient(){if(!this.ctx)return;
 const len=this.ctx.sampleRate*2,buf=this.ctx.createBuffer(1,len,this.ctx.sampleRate),d=buf.getChannelData(0);
 let last=0;for(let i=0;i<len;i++){const w=Math.random()*2-1;last=(last+0.02*w)/1.02;d[i]=last*2.2;}
